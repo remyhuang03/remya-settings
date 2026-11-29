@@ -15,6 +15,7 @@ import '../../updates/presentation/updates_page.dart';
 import '../../sound/application/sound_controller.dart';
 import '../../sound/presentation/sound_page.dart';
 import '../../account/presentation/account_information_page.dart';
+import '../../passkeys/presentation/passkeys_page.dart';
 import '../../bluetooth/application/bluetooth_controller.dart';
 import '../../bluetooth/presentation/bluetooth_page.dart';
 import '../../applications/presentation/external_tools_page.dart';
@@ -535,6 +536,8 @@ class _SettingsShellState extends State<SettingsShell> {
         page: _page!,
         controller: widget.account!,
       );
+    } else if (_page?.id == 'passkeys' && widget.client != null) {
+      content = PasskeysPage(client: widget.client!);
     } else if (_page?.id == 'startup' &&
         StartupScope.maybeOf(context) != null) {
       content = StartupPage(
