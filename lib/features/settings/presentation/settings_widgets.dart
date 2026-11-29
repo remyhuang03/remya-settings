@@ -84,6 +84,7 @@ IconData pageIcon(SettingsPageSpec page, SettingsCategory category) =>
       'window-rules' => Icons.rule_rounded,
       'startup' => Icons.rocket_launch_outlined,
       'passkeys' => Icons.key_outlined,
+      'kiosk' => Icons.desktop_windows_outlined,
       'power' => Icons.battery_charging_full_rounded,
       'battery-saver' => Icons.battery_saver_rounded,
       'battery-usage' => Icons.bar_chart_rounded,

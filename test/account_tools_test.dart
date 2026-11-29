@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remya_client/settings_contract.dart';
+import 'package:remya_settings/features/kiosk/presentation/kiosk_page.dart';
 import 'package:remya_settings/features/passkeys/presentation/passkeys_page.dart';
 
 class _PasskeysClient extends SettingsClient {
@@ -37,6 +38,42 @@ class _PasskeysClient extends SettingsClient {
             'user_name': 'tester',
           },
       ],
+    };
+  }
+}
+
+class _KioskClient extends SettingsClient {
+  final writes = <List<String>>[];
+  String? selected;
+  bool running = false;
+
+  @override
+  Stream<SettingsChange> get changes => const Stream.empty();
+
+  @override
+  Future<Map<String, dynamic>> call(
+    String method, [
+    List<String> arguments = const [],
+  ]) async {
+    if (method == 'Set') {
+      writes.add(arguments);
+      switch (arguments) {
+        case ['kiosk.9ec480c1', '"app.desktop"']:
+          selected = 'app.desktop';
+        case ['kiosk.preview', '"start"']:
+          running = true;
+        case ['kiosk.preview', '"stop"']:
+          running = false;
+      }
+    }
+    return {
+      'available': true,
+      'saved': {'name': 'Kiosk', 'app': selected},
+      'apps': [
+        {'id': 'app.desktop', 'name': 'Sample application'},
+      ],
+      'preview': {'state': running ? 'running' : 'idle'},
+      'session_installed': false,
     };
   }
 }
@@ -121,5 +158,26 @@ void main() {
       find.text('No discoverable passkeys on this security key.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('selecting an app enables preview and stopping uses readback', (
+    tester,
+  ) async {
+    final client = _KioskClient();
+    await _open(tester, KioskPage(client: client));
+    final start = find.widgetWithText(FilledButton, 'Start preview');
+    expect(tester.widget<FilledButton>(start).onPressed, isNull);
+    await _tap(tester, find.text('Choose app'));
+    await _tap(tester, find.text('Sample application'));
+    await _tap(tester, start);
+    expect(find.text('Preview running'), findsOneWidget);
+    await _tap(tester, find.text('Stop'));
+    expect(client.writes, [
+      ['kiosk.9ec480c1', '"app.desktop"'],
+      ['kiosk.preview', '"start"'],
+      ['kiosk.preview', '"stop"'],
+    ]);
+    expect(tester.widget<FilledButton>(start).onPressed, isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
