@@ -13,7 +13,7 @@ import '../../background/presentation/background_page.dart';
 import '../../date_time/application/date_time_controller.dart';
 import '../../date_time/presentation/date_time_settings.dart';
 import '../../display/application/display_controller.dart';
-import '../../display/presentation/display_settings.dart';
+import '../../display/presentation/display_arrangement.dart';
 import '../domain/settings_catalog.dart';
 import 'settings_preview.dart';
 import 'settings_category_group.dart';

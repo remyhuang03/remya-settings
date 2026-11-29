@@ -10,7 +10,7 @@ import '../appearance/application/appearance_controller.dart';
 import '../background/application/background_controller.dart';
 import '../date_time/application/date_time_controller.dart';
 import '../display/application/display_controller.dart';
-import '../display/presentation/display_settings.dart';
+import '../display/presentation/display_confirmation.dart';
 import '../night_light/application/night_light_controller.dart';
 
 class SettingsStatus extends StatelessWidget {
