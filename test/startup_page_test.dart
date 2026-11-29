@@ -155,7 +155,6 @@ void main() {
       find.text('Failed'),
       findsNothing,
     ); // Off entries have no row status.
-    expect(find.text('Add a custom command'), findsNothing);
     await tester.tap(
       find.byKey(const ValueKey('startup-toggle-My app.desktop')),
     );

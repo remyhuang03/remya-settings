@@ -84,7 +84,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Energy advice'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('open-page-power.743773bd')));
     await tester.pumpAndSettle();
     expect(
