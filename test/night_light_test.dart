@@ -3,6 +3,9 @@ import 'dart:async';
 import 'support/catalog.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fixed_formats.dart';
+
 import 'package:remya_settings/features/night_light/application/night_light_controller.dart';
 import 'package:remya_settings/features/night_light/presentation/night_light_page.dart';
 import 'package:remya_settings/features/settings/domain/settings_catalog.dart';
@@ -46,11 +49,13 @@ void main() {
     resolve: (_) async => value,
   );
 
-  Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(body: SingleChildScrollView(child: child)),
-    ),
-  );
+  Future<void> pump(WidgetTester tester, Widget child) async =>
+      tester.pumpWidget(
+        MaterialApp(
+          builder: await fixedFormats(),
+          home: Scaffold(body: SingleChildScrollView(child: child)),
+        ),
+      );
 
   test('an earlier read cannot overwrite a newer night light signal', () async {
     final stale = Completer<Map<String, dynamic>>();

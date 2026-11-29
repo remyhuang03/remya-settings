@@ -95,7 +95,6 @@ void main() {
             return {};
           },
           setSource: (_, _, _) async => throw StateError('bad source'),
-          formatDate: (v) async => v,
         );
         addTearDown(controller.dispose);
         controller.apply(
@@ -157,7 +156,6 @@ void main() {
           'warnings': [],
         },
         remove: (_, _) async => throw StateError('package is required'),
-        formatDate: (v) async => v,
       );
       addTearDown(installed.dispose);
       await installed.uninstall(

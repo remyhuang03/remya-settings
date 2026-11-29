@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 
@@ -48,6 +49,7 @@ class _LanguagePageState extends State<LanguagePage> {
     feature: 'language',
   )..reload();
   late final _input = FeatureOptionsController(widget.client)..reload();
+  late final _formats = RemyaFormatsController(client: widget.client)..start();
   List<({String id, String label})> _locales = [];
   List<Map<String, dynamic>> _layouts = [];
   Map<String, dynamic>? _preview;
@@ -65,6 +67,7 @@ class _LanguagePageState extends State<LanguagePage> {
   void dispose() {
     _language.dispose();
     _input.dispose();
+    _formats.dispose();
     super.dispose();
   }
 
@@ -429,12 +432,17 @@ class _LanguagePageState extends State<LanguagePage> {
               controls: widget.catalog.pages.expand((p) => p.controls),
               controller: _input,
             ),
+          RemyaFormatsErrorCard(_formats),
         ],
       ),
       isVisible: (setting) =>
           setting.id != keyboardOptionsId || _current.length > 1,
       controlBuilder: (setting) => switch (setting.id) {
         displayLanguageId || regionalFormatId => _localeRow(setting),
+        final id when formatSettingIds.contains(id) => RemyaFormatRow(
+          controller: _formats,
+          id: id,
+        ),
         keyboardLayoutsId => _layoutsRow(setting),
         keyboardOptionsId => _switchRow(setting),
         _ => SettingControlTile(setting),

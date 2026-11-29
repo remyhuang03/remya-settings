@@ -55,7 +55,6 @@ void main() {
           return {};
         },
         setSource: (_, _, _) async => {},
-        formatDate: (value) async => value,
       );
       addTearDown(controller.dispose);
       await tester.pumpWidget(

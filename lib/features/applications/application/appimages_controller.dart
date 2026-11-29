@@ -26,12 +26,10 @@ class AppImagesController extends ChangeNotifier {
     required this.read,
     required this.write,
     required this.setSource,
-    required this.formatDate,
   });
   final Future<Map<String, dynamic>> Function() read;
   final Future<Map<String, dynamic>> Function(String, String) write;
   final Future<Map<String, dynamic>> Function(String, String?, bool) setSource;
-  final Future<String> Function(String) formatDate;
 
   List<AppImageEntry> apps = const [];
   List<String> installing = const [];

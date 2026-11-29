@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'support/catalog.dart';
+import 'support/fixed_formats.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remya_settings/features/settings/domain/settings_catalog.dart';
@@ -275,6 +276,7 @@ void main() {
         );
         await tester.pumpWidget(
           MaterialApp(
+            builder: await fixedFormats(),
             home: Scaffold(
               body: SingleChildScrollView(
                 child: ActiveHoursPage(controller: controller),

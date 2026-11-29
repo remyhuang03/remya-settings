@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 
 import '../application/date_time_controller.dart';
@@ -38,17 +39,16 @@ class _CurrentDateTimeState extends State<CurrentDateTime> {
           Text(
             state == null
                 ? 'System time unavailable'
-                : DateTime.parse('${state.localTime}Z')
-                      .add(
-                        Duration(
-                          microseconds:
-                              DateTime.now().microsecondsSinceEpoch -
-                              state.unixMicros.toInt(),
-                        ),
-                      )
-                      .toIso8601String()
-                      .substring(0, 19)
-                      .replaceFirst('T', '  '),
+                : _clock(
+                    RemyaFormats.of(context),
+                    DateTime.parse('${state.localTime}Z').add(
+                      Duration(
+                        microseconds:
+                            DateTime.now().microsecondsSinceEpoch -
+                            state.unixMicros.toInt(),
+                      ),
+                    ),
+                  ),
             key: const ValueKey('current-date-time'),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
@@ -445,7 +445,7 @@ class _ManualTimeDialogState extends State<_ManualTimeDialog> {
                     if (value != null && mounted) setState(() => _date = value);
                   },
             icon: const Icon(Icons.calendar_today_outlined),
-            label: _date.toIso8601String().substring(0, 10),
+            label: RemyaFormats.of(context).shortDate(_date),
           ),
           const SizedBox(height: 8),
           SettingsButton(
@@ -460,7 +460,8 @@ class _ManualTimeDialogState extends State<_ManualTimeDialog> {
                     if (value != null && mounted) setState(() => _time = value);
                   },
             icon: const Icon(Icons.schedule_rounded),
-            label: _time.format(context),
+            label: RemyaFormats.of(context)
+                .time(DateTime(2000, 1, 1, _time.hour, _time.minute)),
           ),
           if (_busy)
             const Padding(
@@ -516,3 +517,7 @@ class _ManualTimeDialogState extends State<_ManualTimeDialog> {
     ],
   );
 }
+
+/// [time] holds the system zone's wall clock in UTC fields.
+String _clock(RemyaFormats formats, DateTime time) =>
+    '${formats.shortDate(time)}  ${formats.time(time, seconds: true)}';

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 
@@ -62,7 +63,7 @@ class _ActiveHoursPageState extends State<ActiveHoursPage> {
           control: SettingsButton(
             onPressed: editable ? () => _choose(id, value) : null,
             icon: const Icon(Icons.schedule_rounded),
-            label: value,
+            label: RemyaFormats.of(context).clockValue(value),
           ),
         );
       }

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 
@@ -318,13 +319,10 @@ class _BatteryChart extends StatelessWidget {
   final BatteryHistory history;
 
   String _clock(BuildContext context, double hoursAgo) =>
-      MaterialLocalizations.of(context).formatTimeOfDay(
-        TimeOfDay.fromDateTime(
-          DateTime.fromMillisecondsSinceEpoch(
-            (history.to - hoursAgo * 3600).round() * 1000,
-          ),
+      RemyaFormats.of(context).time(
+        DateTime.fromMillisecondsSinceEpoch(
+          (history.to - hoursAgo * 3600).round() * 1000,
         ),
-        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
       );
 
   /// Axis ticks: clock times for a day, whole days back for a week.

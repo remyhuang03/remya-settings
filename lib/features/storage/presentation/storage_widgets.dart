@@ -1,7 +1,7 @@
 import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 
-import '../application/storage_controller.dart';
 import '../../applications/presentation/application_metadata.dart';
 
 /// Distinct chart hues harmonized toward the scheme's primary color.
@@ -214,52 +214,24 @@ class PropertyField extends StatelessWidget {
   }
 }
 
-class StorageDate extends StatefulWidget {
+class StorageDate extends StatelessWidget {
   const StorageDate({
     super.key,
     required this.at,
-    required this.controller,
     this.prefix = '',
     this.style,
   });
   final int at;
-  final StorageController controller;
   final String prefix;
   final TextStyle? style;
-  @override
-  State<StorageDate> createState() => _StorageDateState();
-}
 
-class _StorageDateState extends State<StorageDate> {
-  late Future<String> _date;
-  late DateTime _time;
-  void _load() {
-    _time = DateTime.fromMillisecondsSinceEpoch(widget.at * 1000).toLocal();
-    _date = widget.controller.formatDate(
-      '${_time.year.toString().padLeft(4, '0')}-${_time.month.toString().padLeft(2, '0')}-${_time.day.toString().padLeft(2, '0')}',
+  @override
+  Widget build(BuildContext context) {
+    final formats = RemyaFormats.of(context);
+    final time = DateTime.fromMillisecondsSinceEpoch(at * 1000);
+    return Text(
+      '$prefix${formats.shortDate(time)} ${formats.time(time)}',
+      style: style,
     );
   }
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  @override
-  void didUpdateWidget(StorageDate oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.at != widget.at) _load();
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<String>(
-    future: _date,
-    builder: (_, snapshot) => Text(
-      snapshot.hasError
-          ? 'Date unavailable: ${snapshot.error}'
-          : '${widget.prefix}${snapshot.data ?? 'Formatting date…'} ${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}',
-      style: widget.style,
-    ),
-  );
 }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 
 import '../../settings/domain/settings_catalog.dart';
@@ -40,10 +41,6 @@ class _NightLightPageState extends State<NightLightPage> {
       initialTime: parts.length == 2
           ? TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]))
           : TimeOfDay.now(),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
     );
     if (picked == null) return;
     final hour = '${picked.hour}'.padLeft(2, '0');
@@ -62,7 +59,7 @@ class _NightLightPageState extends State<NightLightPage> {
         key: ValueKey('$id-button'),
         onPressed: enabled ? () => _pickTime(id, value) : null,
         icon: const Icon(Icons.schedule_rounded),
-        label: value,
+        label: RemyaFormats.of(context).clockValue(value),
       );
 
   @override

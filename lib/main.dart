@@ -81,12 +81,10 @@ Future<void> main() async {
     read: client.readAppImages,
     write: (id, value) => client.call('Set', [id, value]),
     setSource: client.setAppImageSource,
-    formatDate: client.formatCalendarDate,
   );
   final applications = ApplicationsController(
     read: client.readInstalledApplications,
     remove: client.uninstallApplication,
-    formatDate: client.formatCalendarDate,
     readExternalTools: client.readExternalTools,
     openExternalTool: client.openExternalTool,
     appImages: appImages,
@@ -99,7 +97,6 @@ Future<void> main() async {
     read: client.readNetwork,
     write: (id, value) => client.call('Set', [id, value]),
     resolve: client.resolveNetwork,
-    formatDate: client.formatCalendarDate,
     readTraffic: client.readNetworkTraffic,
   );
   final account = RemyaAccountController.service(client: client);
@@ -117,7 +114,6 @@ Future<void> main() async {
     readStorage: client.readStorage,
     readCleanup: client.readCleanup,
     write: (id, value) => client.call('Set', [id, value]),
-    formatDate: client.formatCalendarDate,
   );
   final navigation = ValueNotifier<String?>(null);
   final scheduler = SettingsScheduler([

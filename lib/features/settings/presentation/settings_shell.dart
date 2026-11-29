@@ -495,10 +495,7 @@ class _SettingsShellState extends State<SettingsShell> {
     } else if (_page?.id == 'installed' &&
         ApplicationsScope.maybeOf(context) != null) {
       final controller = ApplicationsScope.maybeOf(context)!;
-      content = InstalledAppsPage(
-        controller: controller,
-        formatDate: controller.formatDate,
-      );
+      content = InstalledAppsPage(controller: controller);
     } else if (_page?.id == 'fonts' && FontsScope.maybeOf(context) != null) {
       content = FontsPage(
         page: _page!,

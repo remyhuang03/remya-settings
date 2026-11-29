@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/remya_client.dart';
 
@@ -176,7 +177,7 @@ class _ProfileTile extends StatelessWidget {
 
   List<Widget> _rows(BuildContext context, String security, bool active) => [
     settingsRows([
-      _LastConnected(profile: profile, controller: controller),
+      _LastConnected(profile: profile),
       if (!active && controller.wifiEnabled)
         SettingRow(
           id: wifiConnectSettingId,
@@ -378,31 +379,22 @@ class _PriorityRow extends StatelessWidget {
   }
 }
 
-/// Formats through the service so the date follows the system LC_TIME.
 class _LastConnected extends StatelessWidget {
-  const _LastConnected({required this.profile, required this.controller});
+  const _LastConnected({required this.profile});
   final Map profile;
-  final NetworkController controller;
-
-  Future<String> _text() async {
-    final seconds = profile['last_connected'] as int;
-    if (seconds == 0) return 'Never';
-    final date = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
-    String two(int value) => value.toString().padLeft(2, '0');
-    return controller.formatDate(
-      '${date.year}-${two(date.month)}-${two(date.day)}',
-    );
-  }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<String>(
-    future: _text(),
-    builder: (context, snapshot) => NetworkInfoRow(
+  Widget build(BuildContext context) {
+    final seconds = profile['last_connected'] as int;
+    return NetworkInfoRow(
       id: 'known-networks.last-connected',
       label: 'Last connected',
-      value: snapshot.data ?? (snapshot.hasError ? 'Unknown' : ''),
-    ),
-  );
+      value: seconds == 0
+          ? 'Never'
+          : RemyaFormats.of(context)
+                .shortDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000)),
+    );
+  }
 }
 
 class _AddNetworkDialog extends StatefulWidget {

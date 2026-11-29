@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/remya_client.dart';
 
@@ -169,44 +170,22 @@ class _Label extends StatelessWidget {
   );
 }
 
-class _UpdatesLabel extends StatefulWidget {
+class _UpdatesLabel extends StatelessWidget {
   const _UpdatesLabel({required this.controller});
   final AppImagesController controller;
   @override
-  State<_UpdatesLabel> createState() => _UpdatesLabelState();
-}
-
-class _UpdatesLabelState extends State<_UpdatesLabel> {
-  int? _formatted;
-  Future<String>? _date;
-  @override
   Widget build(BuildContext context) {
-    final controller = widget.controller;
     final count = controller.updatable.length;
     final active = controller.apps.where((a) => a.job != null).length;
-    if (_formatted != controller.lastCheck) {
-      _formatted = controller.lastCheck;
-      _date = controller.lastCheck == 0
-          ? null
-          : controller.formatDate(
-              DateTime.fromMillisecondsSinceEpoch(
-                controller.lastCheck * 1000,
-                isUtc: true,
-              ).toLocal().toIso8601String().substring(0, 10),
-            );
-    }
-    return FutureBuilder<String>(
-      future: _date,
-      builder: (context, snapshot) => _Label(
-        active > 0
-            ? 'Working on $active ${active == 1 ? 'application' : 'applications'}…'
-            : count > 0
-            ? '$count ${count == 1 ? 'update' : 'updates'} available'
-            : 'Updates',
-        _date == null
-            ? 'Not checked yet.'
-            : 'Last checked: ${snapshot.data ?? '…'}',
-      ),
+    return _Label(
+      active > 0
+          ? 'Working on $active ${active == 1 ? 'application' : 'applications'}…'
+          : count > 0
+          ? '$count ${count == 1 ? 'update' : 'updates'} available'
+          : 'Updates',
+      controller.lastCheck == 0
+          ? 'Not checked yet.'
+          : 'Last checked: ${RemyaFormats.of(context).shortDate(DateTime.fromMillisecondsSinceEpoch(controller.lastCheck * 1000))}',
     );
   }
 }

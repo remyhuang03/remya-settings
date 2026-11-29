@@ -24,14 +24,12 @@ class ApplicationsController extends ChangeNotifier {
   ApplicationsController({
     required this.read,
     required this.remove,
-    required this.formatDate,
     required this.readExternalTools,
     required this.openExternalTool,
     this.appImages,
   });
   final AppImagesController? appImages;
   final Future<Map<String, dynamic>> Function() read;
-  final Future<String> Function(String) formatDate;
   final Future<Map<String, dynamic>> Function(String) readExternalTools;
   final Future<Map<String, dynamic>> Function(String) openExternalTool;
   final Future<Map<String, dynamic>> Function(String, String) remove;
