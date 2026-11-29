@@ -1,7 +1,5 @@
 import 'support/catalog.dart';
 
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remya_settings/features/power/presentation/power_page.dart';
@@ -11,15 +9,7 @@ import 'package:remya_client/settings_contract.dart';
 final _catalog = SettingsCatalog.fromJson(readCatalog());
 
 class _Client extends SettingsClient {
-  _Client({required this.canLock});
-  final bool canLock;
-  final calls = <List<String>>[];
-  final timeouts = <String, Object>{
-    'screen': 600,
-    'sleep': 1200,
-    'lock': 300,
-    'lock_before_sleep': true,
-  };
+  final timeouts = <String, Object>{'screen': 600, 'sleep': 1200};
 
   @override
   Stream<SettingsChange> get changes => const Stream.empty();
@@ -33,7 +23,6 @@ class _Client extends SettingsClient {
       'profile': 'balanced',
       'profiles': ['balanced'],
       'timeouts': timeouts,
-      'can_lock': canLock,
     },
   };
 
@@ -42,10 +31,6 @@ class _Client extends SettingsClient {
     String method, [
     List<String> arguments = const [],
   ]) async {
-    calls.add([method, ...arguments]);
-    if (method == 'Set' && arguments[0] == 'power.lock-before-sleep') {
-      timeouts['lock_before_sleep'] = jsonDecode(arguments[1]) as bool;
-    }
     return switch (arguments.first) {
       'desktop' || 'power.wake-key' || 'power.wake-pointer' => {
         'options': {'power.wake-key': true, 'power.wake-pointer': false},
@@ -80,36 +65,15 @@ Future<void> _pump(WidgetTester tester, _Client client) async {
 }
 
 void main() {
-  testWidgets('the idle timeline orders steps and lock rows need lock_cmd', (
-    tester,
-  ) async {
-    final client = _Client(canLock: true);
-    await _pump(tester, client);
+  testWidgets('the idle timeline shows screen off and sleep', (tester) async {
+    await _pump(tester, _Client());
     expect(find.byKey(const ValueKey('idle-timeline')), findsOneWidget);
     expect(
       find.text(
-        'After 5 min, the session locks. After 10 min, the screen turns off. '
-        'After 20 min, the computer locks and sleeps.',
+        'After 10 min, the screen turns off. After 20 min, the computer sleeps.',
       ),
       findsOneWidget,
     );
-    final lockSleep = find.descendant(
-      of: find.byKey(const ValueKey('power.lock-before-sleep')),
-      matching: find.byType(Switch),
-    );
-    await tester.tap(lockSleep);
-    await tester.pump();
-    await tester.pump();
-    expect(
-      client.calls.map((c) => c.join(' ')),
-      contains('Set power.lock-before-sleep false'),
-    );
-
-    await tester.pumpWidget(const SizedBox());
-    final unlockable = _Client(canLock: false);
-    await _pump(tester, unlockable);
-    expect(find.byKey(const ValueKey('power.lock-after')), findsNothing);
-    expect(find.textContaining('sets lock_cmd'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

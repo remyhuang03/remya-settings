@@ -83,7 +83,6 @@ IconData pageIcon(SettingsPageSpec page, SettingsCategory category) =>
       'defaults' => Icons.task_alt_rounded,
       'window-rules' => Icons.rule_rounded,
       'startup' => Icons.rocket_launch_outlined,
-      'lockscreen' || 'signin' => Icons.lock_outline_rounded,
       'power' => Icons.battery_charging_full_rounded,
       'battery-saver' => Icons.battery_saver_rounded,
       'battery-usage' => Icons.bar_chart_rounded,
