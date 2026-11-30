@@ -1,0 +1,34 @@
+# Maintainer: Remy Huang <me@remya.top>
+pkgname=remya-settings-git
+pkgdesc="A Material Design 3 Expressive system settings application for Hyprland on Linux (git)"
+@COMMON@
+_core_ver=@CORE_VER@
+makedepends=(
+  'clang'
+  'cmake'
+  'fvm'
+  'git'
+  'ninja'
+  'python'
+  'rust'
+)
+provides=('remya-settings')
+conflicts=('remya-settings' 'remya-settings-bin')
+options+=('!lto')
+source=("git+${url}.git" "git+https://github.com/remyhuang03/remya-core.git#tag=v${_core_ver}")
+sha256sums=('SKIP' 'SKIP')
+_srcdir="remya-settings"
+
+pkgver() {
+  cd "${srcdir}/remya-settings"
+  local ver
+  ver=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n1 | tr '-' '_')
+  printf "%s.r%s.g%s" "${ver}" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd "${srcdir}/remya-settings"
+  fvm install
+  fvm flutter pub get --enforce-lockfile
+  fvm flutter build linux --release
+}
