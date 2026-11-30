@@ -95,12 +95,13 @@ void main() {
             return {};
           },
           setSource: (_, _, _) async => throw StateError('bad source'),
+          setReleaseFilter: (_, _, _) async => {},
         );
         addTearDown(controller.dispose);
         controller.apply(
           state(job: {'status': 'downloading', 'bytes': 5, 'total': 10}),
         );
-        expect(controller.checking, isTrue);
+        expect(controller.busy, isTrue);
         expect(controller.apps.single.job!['bytes'], 5);
         controller.apply(state(available: {'version': '2', 'size': 3}));
         expect(controller.updatable.single.id, 'A.AppImage');

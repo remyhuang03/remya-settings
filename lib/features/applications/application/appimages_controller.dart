@@ -15,6 +15,11 @@ class AppImageEntry {
   String? get source => raw['source'] as String?;
   String? get sourceOrigin => raw['source_origin'] as String?;
   bool get updates => raw['updates'] == true;
+
+  /// Whether release rules apply to this source.
+  bool get filterable => raw['filterable'] == true;
+  bool get prereleases => raw['prereleases'] == true;
+  String? get versionPattern => raw['version_pattern'] as String?;
   bool get checked => raw['checked'] == true;
   String? get error => raw['error'] as String?;
   Map? get job => raw['job'] as Map?;
@@ -26,16 +31,24 @@ class AppImagesController extends ChangeNotifier {
     required this.read,
     required this.write,
     required this.setSource,
+    required this.setReleaseFilter,
   });
   final Future<Map<String, dynamic>> Function() read;
   final Future<Map<String, dynamic>> Function(String, String) write;
   final Future<Map<String, dynamic>> Function(String, String?, bool) setSource;
+  final Future<Map<String, dynamic>> Function(String, bool?, String?)
+  setReleaseFilter;
 
   List<AppImageEntry> apps = const [];
   List<String> installing = const [];
   String directory = '';
   bool autoCheck = false;
   bool autoUpdate = false;
+  bool githubCli = false;
+  bool githubCliAvailable = false;
+
+  /// GitHub answers no further API request before this time.
+  DateTime? limitedUntil;
   int lastCheck = 0;
   bool loaded = false;
   String? serviceError;
@@ -45,7 +58,7 @@ class AppImagesController extends ChangeNotifier {
   String? get errorMessage => requestError ?? serviceError;
   Iterable<AppImageEntry> get updatable =>
       apps.where((a) => a.available != null && a.job == null);
-  bool get checking => apps.any((a) => a.job != null);
+  bool get busy => apps.any((a) => a.job != null);
 
   void apply(Map value) {
     if (_snapshots.disposed) return;
@@ -55,6 +68,12 @@ class AppImagesController extends ChangeNotifier {
     directory = value['directory'] as String;
     autoCheck = value['auto_check'] == true;
     autoUpdate = value['auto_update'] == true;
+    githubCli = value['github_cli'] == true;
+    githubCliAvailable = value['github_cli_available'] == true;
+    limitedUntil = switch (value['github_limited_until']) {
+      final int seconds => DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
+      _ => null,
+    };
     lastCheck = value['last_check'] as int;
     serviceError = value['error'] as String?;
     loaded = true;
@@ -94,6 +113,19 @@ class AppImagesController extends ChangeNotifier {
   Future<bool> run(String id, String value) => _attempt(() => write(id, value));
   Future<bool> saveSource(AppImageEntry app, String? source, bool updates) =>
       _attempt(() => setSource(app.id, source, updates));
+  Future<bool> saveReleaseFilter(
+    AppImageEntry app, {
+    required bool? prereleases,
+    required String? versionPattern,
+  }) => _attempt(() => setReleaseFilter(app.id, prereleases, versionPattern));
+
+  /// Removes the last failure after its own control has explained it.
+  String? takeRequestError() {
+    final error = requestError;
+    requestError = null;
+    notifyListeners();
+    return error;
+  }
 
   @override
   void dispose() {

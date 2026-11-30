@@ -81,6 +81,7 @@ Future<void> main() async {
     read: client.readAppImages,
     write: (id, value) => client.call('Set', [id, value]),
     setSource: client.setAppImageSource,
+    setReleaseFilter: client.setAppImageReleaseFilter,
   );
   final applications = ApplicationsController(
     read: client.readInstalledApplications,
