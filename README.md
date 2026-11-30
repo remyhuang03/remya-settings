@@ -5,7 +5,7 @@
 <h1 align="center">Remy'a Settings</h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Arch%20Linux%20%7C%20Hyprland-1793D1?logo=archlinux" alt="Platform">
+  <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Hyprland-1793D1?logo=linux" alt="Platform">
   <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?logo=flutter" alt="Flutter">
   <img src="https://img.shields.io/badge/Rust-2024-dea584?logo=rust" alt="Rust">
   <a href="https://github.com/remyhuang03/remya-core/blob/main/docs/public-api.md"><img src="https://img.shields.io/badge/D--Bus-top.remya.Core1-5865F2" alt="D-Bus"></a>
@@ -21,6 +21,8 @@ A global system settings application for **Hyprland on Linux**, built with **Flu
 > - **Many Features Unavailable**: Core reports which controls have verified integrations and which remain UI-only previews (`planned`).
 > - **Implemented Features Are Unstable**: Even the implemented integrations are unstable, subject to breaking changes, and may have incomplete hardware verification boundaries.
 > - **For Preview & Evaluation Only**: This repository is currently intended strictly for design preview and development reference. Use at your own risk on real systems.
+
+**Install** · [Arch Linux](#arch-linux-aur) · [NixOS](#nixos-x86_64)
 
 ## Implemented Features (Experimental)
 
@@ -114,30 +116,45 @@ After updating Rust dependencies, run `python tool/generate_rust_notices.py` to 
 
 ## Installation
 
-This dev release uses Remya Core `0.2.0`. Install Core first. The Settings GUI
-connects to Core over the session D-Bus at `top.remya.Core1` and uses GTK 3.
+This dev release uses Remya Core `0.3.0`. The Settings GUI connects to Core
+over the session D-Bus at `top.remya.Core1` and uses GTK 3.
 Camera preview uses PipeWire and GStreamer 1.28+ with its base libraries.
 
 If you are upgrading from the old all-in-one Settings package, see
 [Moving existing configuration](https://github.com/remyhuang03/remya-core/blob/v0.1.0/docs/xdg-layout.md#moving-existing-configuration).
 
-### Arch User Repository
+### Arch Linux (AUR)
+
+Install with an AUR helper. It resolves the Core dependency.
 
 ```bash
 paru -S remya-settings-git
 ```
 
-The AUR recipe depends on `remya-core>=0.2.0`. The binary Core package can also
+The AUR recipe depends on `remya-core>=0.3.0`. The binary Core package can also
 satisfy that dependency.
 
-### Release Archive
+### NixOS (x86_64)
 
-When installing from a Linux x86_64 release archive from [GitHub Releases](https://github.com/remyhuang03/remya-settings/releases), verify the checksum against `SHA256SUMS`, extract the archive, and run `tool/install.py`:
+Add the release as a flake input. Include
+`inputs.remya-settings.nixosModules.default` in your NixOS module list and
+rebuild. It includes the matching Core package.
+
+```nix
+inputs.remya-settings.url = "tarball+https://github.com/remyhuang03/remya-settings/releases/download/v0.1.0-dev.20261126.0/remya-settings-0.1.0-dev.20261126.0-nix-x86_64.tar.gz";
+```
+
+Use NixOS for system updates and settings changes that require system
+administration. Settings actions that use the Arch privileged helper are unavailable.
+
+### Arch Linux (manual release archive)
+
+Install Core first. When installing from a Linux x86_64 release archive from [GitHub Releases](https://github.com/remyhuang03/remya-settings/releases), verify the checksum against `SHA256SUMS`, extract the archive, and run `tool/install.py`:
 
 ```bash
 sha256sum -c SHA256SUMS
-tar --zstd -xf remya_settings-0.1.0-dev.20261118.0-linux-x86_64.tar.zst
-cd remya_settings-0.1.0-dev.20261118.0-linux-x86_64
+tar --zstd -xf remya_settings-0.1.0-dev.20261126.0-linux-x86_64.tar.zst
+cd remya_settings-0.1.0-dev.20261126.0-linux-x86_64
 python tool/install.py
 ```
 
