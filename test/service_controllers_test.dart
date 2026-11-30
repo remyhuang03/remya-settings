@@ -514,6 +514,9 @@ class _Client extends SettingsClient {
     List<String> arguments = const [],
   ]) async {
     if (failure case final error?) throw error;
+    if (arguments.singleOrNull == 'typography') {
+      return const TypographyConfig().toMap();
+    }
     return current;
   }
 

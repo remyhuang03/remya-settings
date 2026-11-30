@@ -71,7 +71,10 @@ class _ThemesPageState extends State<ThemesPage> {
           RemyaMaterialThemeSettings(client: widget.client),
         ],
         isVisible: (setting) => switch (setting.id) {
-          final id when materialThemeSettingIds.contains(id) => false,
+          final id
+              when materialThemeSettingIds.contains(id) ||
+                  typographySettingIds.contains(id) =>
+            false,
           iconRemoveId => _packs.userThemes.isNotEmpty,
           _ => true,
         },

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 
@@ -515,7 +516,9 @@ class ThemeFoldersRow extends StatelessWidget {
                 Flexible(
                   child: Text(
                     folder['path'] as String,
-                    style: text.bodyMedium?.copyWith(fontFamily: 'monospace'),
+                    style: text.bodyMedium?.merge(
+                      RemyaFonts.of(context).monospace,
+                    ),
                   ),
                 ),
                 if (folder['user'] == true)

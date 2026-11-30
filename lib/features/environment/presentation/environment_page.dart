@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 
@@ -115,16 +116,16 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
                     children: [
                       SelectableText(
                         v['name'] as String,
-                        style: text.bodyLarge?.copyWith(
-                          fontFamily: 'monospace',
+                        style: text.bodyLarge?.merge(
+                          RemyaFonts.of(context).monospace,
                         ),
                       ),
                       SelectableText(
                         (v['value'] as String).isEmpty
                             ? 'Empty value'
                             : v['value'] as String,
-                        style: text.bodySmall?.copyWith(
-                          fontFamily: 'monospace',
+                        style: text.bodySmall?.merge(
+                          RemyaFonts.of(context).monospace,
                         ),
                       ),
                     ],
@@ -255,7 +256,7 @@ class _VariableDialogState extends State<_VariableDialog> {
                 key: const ValueKey('environment-name'),
                 controller: _name,
                 autofocus: true,
-                style: const TextStyle(fontFamily: 'monospace'),
+                style: RemyaFonts.of(context).monospace,
                 decoration: InputDecoration(
                   labelText: 'Name',
                   errorText: problem,
@@ -266,7 +267,7 @@ class _VariableDialogState extends State<_VariableDialog> {
               TextField(
                 key: const ValueKey('environment-value'),
                 controller: _value,
-                style: const TextStyle(fontFamily: 'monospace'),
+                style: RemyaFonts.of(context).monospace,
                 decoration: const InputDecoration(
                   labelText: 'Value',
                   border: OutlineInputBorder(),

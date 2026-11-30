@@ -502,6 +502,7 @@ class _SettingsShellState extends State<SettingsShell> {
         controller: FontsScope.maybeOf(context)!,
         catalog: widget.catalog,
         client: widget.client,
+        onAppFonts: () => _openPage(widget.catalog.page('themes')),
       );
     } else if (const {
           'time-more',

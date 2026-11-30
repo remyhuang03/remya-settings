@@ -120,6 +120,7 @@ class _AppearanceService extends SettingsClient {
         'categories': <Object>[],
       },
       'accent' => {'source': 'custom', 'color': '#123456'},
+      'typography' => const TypographyConfig().toMap(),
       'theme' => theme.future,
       'appearance' => system,
       _ => throw StateError('Unexpected service call: $method $arguments'),

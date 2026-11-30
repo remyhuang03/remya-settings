@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 
@@ -173,7 +174,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
                   child: Text(
                     output[index],
                     style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(fontFamily: 'monospace'),
+                        ?.merge(RemyaFonts.of(context).monospace),
                   ),
                 ),
               ),
@@ -211,7 +212,7 @@ class _Unavailable extends StatelessWidget {
                   const SizedBox(height: 8),
                   SelectableText(
                     value['install_command'] as String? ?? '',
-                    style: const TextStyle(fontFamily: 'monospace'),
+                    style: RemyaFonts.of(context).monospace,
                   ),
                 ],
               ],
