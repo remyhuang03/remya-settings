@@ -263,6 +263,12 @@ final sliderShapes = <String, SliderShape>{
     step: 1,
     text: (v) => v == 0 ? 'Never' : '${v.round()} s',
   ),
+  'magnifier.zoom-factor': (
+    min: 1,
+    max: 10,
+    step: 0.25,
+    text: (v) => v == 1 ? 'Off' : '${v.toStringAsFixed(2)}×',
+  ),
   'text-size.scale': (
     min: 0.5,
     max: 3,
@@ -303,6 +309,12 @@ String describeValue(SettingSpec setting, Object? value) {
     };
   }
   if (value == null) return 'Unknown';
+  if (setting.id == 'accessibility-keyboard.compositor-repeat-delay') {
+    return '$value ms';
+  }
+  if (setting.id == 'accessibility-keyboard.compositor-repeat-rate') {
+    return value == 0 ? 'Off' : '$value per second';
+  }
   // Keyboard layouts: `[{layout, variant}]`.
   if (value is List && value.every((v) => v is Map)) {
     return value
@@ -454,8 +466,8 @@ class InputPageFrame extends StatelessWidget {
     required this.catalog,
     required this.page,
     required this.controller,
-    required this.hero,
     required this.controlBuilder,
+    this.hero,
     this.isVisible,
     this.conflictTitle,
     this.footer = const [],
@@ -463,7 +475,7 @@ class InputPageFrame extends StatelessWidget {
   final SettingsCatalog catalog;
   final SettingsPageSpec page;
   final FeatureOptionsController controller;
-  final Widget hero;
+  final Widget? hero;
   final String? conflictTitle;
 
   /// Shown after the sections, such as links to related pages.
@@ -491,7 +503,7 @@ class InputPageFrame extends StatelessWidget {
             controller: controller,
             title: conflictTitle ?? 'Input settings differ from saved Settings',
           ),
-        hero,
+        ?hero,
         for (final section in page.sections)
           SettingsSectionCard(
             section,

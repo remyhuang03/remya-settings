@@ -1,18 +1,23 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 import 'package:remya_settings/features/settings/domain/settings_catalog.dart';
 import 'package:remya_settings/features/settings/presentation/settings_shell.dart';
 
-const summary = {'id': 'display', 'title': 'Display', 'category': 'system'};
-const detail = {
-  ...summary,
+const summary = {
+  'id': 'display',
+  'title': 'Display',
+  'category': 'system',
   'description': 'Screens',
   'preview': 'display',
   'availability': 'available',
   'reason': 'Verified integration',
+};
+const detail = {
+  ...summary,
   'windowsUris': <String>[],
   'children': <String>[],
   'sections': <Object>[],
@@ -176,14 +181,15 @@ void main() {
       });
       service.events.add((topic: 'display', value: {}));
       await changed.future;
-      expect(catalog.search('screens'), isEmpty);
+      catalog.search('screens');
+      expect(catalog.searchResults, isEmpty);
       expect(catalog.searching, isTrue);
       final searched = Completer<void>();
       catalog.addListener(() {
         if (!catalog.searching && !searched.isCompleted) searched.complete();
       });
       await searched.future;
-      expect(catalog.search('screens').single.id, 'display');
+      expect(catalog.searchResults.first.id, 'display');
       expect(catalog.searchResults, hasLength(2));
     },
   );
@@ -217,12 +223,12 @@ void main() {
       'pages': [summary],
     });
     await pumpEventQueue();
-    expect(catalog.search('display').single.id, 'display');
+    expect(catalog.searchResults.single.id, 'display');
 
     responses[1].complete({'pages': []});
     responses[0].complete({'pages': []});
     await pumpEventQueue();
-    expect(catalog.search('display').single.id, 'display');
+    expect(catalog.searchResults.single.id, 'display');
   });
 
   test(
@@ -242,11 +248,11 @@ void main() {
       while (catalog.searching) {
         await Future<void>.delayed(Duration.zero);
       }
-      expect(catalog.appResults.single, (
-        app: 'remya-bar',
-        page: 'layout',
-        title: 'Bar height',
-      ));
+      final app = catalog.searchResults.singleWhere((row) => row.app != null);
+      expect(
+        (app.app, app.page, app.title),
+        ('remya-bar', 'layout', 'Bar height'),
+      );
       await catalog.openApp('remya-bar', 'layout');
       expect(service.calls.last.$2, ['remya-bar', 'layout']);
     },
@@ -284,6 +290,116 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.calls.last.$2, ['remya-bar', 'layout']);
   });
+
+  for (final width in [650.0, 1200.0]) {
+    testWidgets('search keyboard navigation at width $width', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 900);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      Future<void> shortcut(LogicalKeyboardKey key, {bool alt = false}) async {
+        final modifier = alt
+            ? LogicalKeyboardKey.altLeft
+            : LogicalKeyboardKey.controlLeft;
+        await tester.sendKeyDownEvent(modifier);
+        await tester.sendKeyEvent(key);
+        await tester.sendKeyUpEvent(modifier);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(home: SettingsShell(catalog: catalog)),
+      );
+      await tester.pumpAndSettle();
+      await shortcut(LogicalKeyboardKey.keyK);
+      final search = find.byKey(const ValueKey('settings-search'));
+      TextField field() => tester.widget<TextField>(
+        find.descendant(of: search, matching: find.byType(TextField)),
+      );
+      expect(field().focusNode!.hasFocus, isTrue);
+      service.page = {
+        ...detail,
+        'sections': [
+          {
+            'title': 'Advanced',
+            'collapsed': true,
+            'controls': [
+              {
+                'id': 'display.scale',
+                'title': 'Display scale',
+                'type': 'info',
+                'availability': 'available',
+                'reason': 'Test',
+                'value': '125%',
+              },
+            ],
+          },
+        ],
+      };
+      final pending = Completer<Map<String, dynamic>>();
+      service.search = (_) => pending.future;
+      await tester.enterText(search, 'scale');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(service.calls.where((c) => c.$1 == 'OpenApp'), isEmpty);
+      expect(
+        service.calls.where((c) => c.$2.firstOrNull == 'page:display'),
+        isEmpty,
+      );
+      pending.complete({
+        'pages': [
+          {
+            'id': 'bar.scale',
+            'title': 'Bar scale',
+            'app': 'remya-bar',
+            'page': 'layout',
+          },
+          {
+            ...summary,
+            'match': {'id': 'display.scale', 'title': 'Display scale'},
+          },
+        ],
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('System › Display'), findsOneWidget);
+      expect(field().focusNode!.hasFocus, isTrue);
+      await shortcut(LogicalKeyboardKey.keyF);
+      expect(field().controller!.selection.textInside('scale'), 'scale');
+      await shortcut(LogicalKeyboardKey.keyE);
+      expect(field().controller!.selection.textInside('scale'), 'scale');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(service.calls.last.$1, 'OpenApp');
+      expect(service.calls.last.$2, ['remya-bar', 'layout']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Display scale').hitTestable(), findsOneWidget);
+      await shortcut(LogicalKeyboardKey.arrowLeft, alt: true);
+      expect(find.byKey(const ValueKey('home-group-system')), findsOneWidget);
+
+      await shortcut(LogicalKeyboardKey.keyK);
+      service.search = (_) async => {'pages': []};
+      await tester.enterText(search, 'unknown');
+      await tester.pumpAndSettle();
+      expect(find.text('No settings found'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-group-system')), findsOneWidget);
+      if (width == 650) expect(search, findsNothing);
+      await shortcut(LogicalKeyboardKey.keyK);
+      expect(field().focusNode!.hasFocus, isTrue);
+      service.search = (_) async => throw StateError('search offline');
+      await tester.enterText(search, 'bar');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('search offline'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(service.calls.where((c) => c.$1 == 'OpenApp'), hasLength(1));
+    });
+  }
 
   testWidgets('failed page load keeps the previous page and retries', (
     tester,

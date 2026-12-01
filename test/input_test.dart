@@ -1,9 +1,13 @@
 import 'support/catalog.dart';
 
+import 'package:remya_settings/features/settings/presentation/setting_reveal.dart';
+
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_settings/features/accessibility/presentation/interaction_page.dart';
 import 'package:remya_settings/features/input/presentation/keyboard_shortcuts_page.dart';
 import 'package:remya_settings/features/input/presentation/mouse_page.dart';
 import 'package:remya_settings/features/input/presentation/touchpad_page.dart';
@@ -117,6 +121,40 @@ Future<void> pump(WidgetTester tester, Widget page) async {
 }
 
 void main() {
+  testWidgets('key repeat can be turned off by keyboard on a narrow page', (
+    tester,
+  ) async {
+    const rate = 'accessibility-keyboard.compositor-repeat-rate';
+    const delay = 'accessibility-keyboard.compositor-repeat-delay';
+    const numLock = 'accessibility-keyboard.compositor-numlock-by-default';
+    final client = FakeClient(
+      inputState(options: {rate: 25, delay: 600, numLock: false}),
+    );
+    await pump(
+      tester,
+      InteractionPage(
+        catalog: catalog,
+        page: catalog.page('accessibility-interaction'),
+        client: client,
+        onPage: (_) {},
+      ),
+    );
+    tester.view.physicalSize = const Size(340, 1800);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey(delay)), findsOneWidget);
+    final field = find.descendant(
+      of: find.byKey(const ValueKey(rate)),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, '0');
+    // Moving focus by keyboard commits the entry without a separate action.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(client.calls.last, ['Set', rate, '0']);
+    expect(find.byKey(const ValueKey(delay)), findsOneWidget);
+  });
+
   testWidgets('touchscreen mapping is only offered with a detected device', (
     tester,
   ) async {
@@ -232,6 +270,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('touchpad.tap-and-drag')), findsOneWidget);
   });
+
+  testWidgets(
+    'search reveals an advanced shortcut and focuses its live switch',
+    (tester) async {
+      const id = 'keyboard-shortcuts.workspace-cycles';
+      final client = FakeClient(inputState(options: {id: false}));
+      final reveal = SettingReveal(id);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(680, 500);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SettingRevealScope(
+                reveal: reveal,
+                child: KeyboardShortcutsPage(
+                  catalog: catalog,
+                  page: catalog.page('keyboard-shortcuts'),
+                  client: client,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final control = find.byKey(const ValueKey('$id-switch'));
+      expect(control.hitTestable(), findsOneWidget);
+      expect(reveal.pending, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(client.calls.last, ['Set', id, 'true']);
+    },
+  );
 
   testWidgets('the keyboard map filters by modifiers and lists shortcuts', (
     tester,

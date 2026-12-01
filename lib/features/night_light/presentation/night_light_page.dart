@@ -3,7 +3,6 @@ import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 
 import '../../settings/domain/settings_catalog.dart';
-import '../../settings/presentation/settings_widgets.dart';
 import '../application/night_light_controller.dart';
 
 class NightLightPage extends StatefulWidget {
@@ -140,8 +139,6 @@ class _NightLightPageState extends State<NightLightPage> {
                     enabled: enabled,
                   ),
                 ),
-                const Divider(height: 1, indent: 20, endIndent: 20),
-                SettingControlTile(_setting(nightLightTimingId)),
                 if (_controller.hasSchedule) ...[
                   const Divider(height: 1, indent: 20, endIndent: 20),
                   _Row(

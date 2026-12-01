@@ -9,7 +9,6 @@ import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 
 import '../../settings/domain/settings_catalog.dart';
-import '../../settings/presentation/settings_widgets.dart';
 import '../domain/battery_history.dart';
 
 class BatteryUsagePage extends StatefulWidget {
@@ -103,9 +102,6 @@ class _BatteryUsagePageState extends State<BatteryUsagePage> {
   Widget build(BuildContext context) {
     final h = _history;
     final theme = Theme.of(context);
-    final perApp = widget.page.controls.firstWhere(
-      (c) => c.id == 'battery-usage.68bac7d6',
-    );
     final empty = h == null
         ? Text(
             _busy ? 'Loading battery history…' : 'Battery history unavailable',
@@ -207,12 +203,10 @@ class _BatteryUsagePageState extends State<BatteryUsagePage> {
         Padding(
           padding: const .only(top: 12),
           child: Text(
-            'Recording runs while the Settings service does. Time it was not running is not counted as screen or sleep time.',
+            'Time without observations from Remya Core is shown as “Not recorded”.',
             style: theme.textTheme.bodySmall,
           ),
         ),
-        _heading('Application usage'),
-        SettingsSurface(padding: .zero, child: SettingControlTile(perApp)),
       ],
     );
   }

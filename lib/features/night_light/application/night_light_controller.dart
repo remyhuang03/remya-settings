@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 const nightLightEnabledId = 'night-light.e32be03e';
 const nightLightTemperatureId = 'night-light.temperature';
 const nightLightScheduleId = 'night-light.7e6239c9';
-const nightLightTimingId = 'night-light.50840111';
 const nightLightStartId = 'night-light.e8868af6';
 const nightLightEndId = 'night-light.a0bb9f49';
 

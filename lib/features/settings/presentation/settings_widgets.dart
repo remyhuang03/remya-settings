@@ -37,26 +37,23 @@ IconData pageIcon(SettingsPageSpec page, SettingsCategory category) =>
       'language' => Icons.translate_rounded,
       'typing' || 'text-input' => Icons.edit_note_rounded,
       'keyboard' => Icons.keyboard_outlined,
-      'time-more' || 'system-more' || 'appearance-more' => Icons.add_rounded,
+      'time-more' => Icons.keyboard_alt_outlined,
+      'system-more' => Icons.apps_rounded,
+      'appearance-more' => Icons.palette_outlined,
       'keyboard-shortcuts' => Icons.keyboard_command_key_rounded,
-      'speech' => Icons.record_voice_over_outlined,
       final id when id.startsWith('regionlanguage-') =>
         Icons.keyboard_alt_outlined,
-      'projection' => Icons.desktop_windows_outlined,
       'night-light' => Icons.nightlight_outlined,
       'graphics' => Icons.memory_rounded,
       'volume-mixer' => Icons.tune_rounded,
       'sound-volume' => Icons.volume_up_outlined,
       'sound-devices' => Icons.speaker_outlined,
       'ai-providers' => Icons.hub_outlined,
-      'focus' => Icons.do_not_disturb_on_outlined,
       'themes' => Icons.palette_outlined,
       'background' => Icons.wallpaper_outlined,
       'fonts' => Icons.text_fields_rounded,
       'accessibility-vision' => Icons.visibility_outlined,
-      'narrator' => Icons.record_voice_over_outlined,
-      'accessibility-hearing' => Icons.hearing_outlined,
-      'accessibility-interaction' => Icons.touch_app_outlined,
+      'accessibility-interaction' => Icons.keyboard_outlined,
       'bluetooth' => Icons.bluetooth_rounded,
       'printers' => Icons.print_outlined,
       'cameras' => Icons.camera_alt_outlined,
@@ -79,11 +76,16 @@ IconData pageIcon(SettingsPageSpec page, SettingsCategory category) =>
       'network-status' => Icons.network_check_rounded,
       'installed' => Icons.apps_rounded,
       'appimages' => Icons.inventory_2_outlined,
-      'app-properties' => Icons.tune_rounded,
       'defaults' => Icons.task_alt_rounded,
       'window-rules' => Icons.rule_rounded,
       'startup' => Icons.rocket_launch_outlined,
       'passkeys' => Icons.key_outlined,
+      'backup' => Icons.backup_outlined,
+      'search-index' => Icons.folder_open_outlined,
+      'your-info' => Icons.account_circle_outlined,
+      'display' => Icons.desktop_windows_outlined,
+      'updates' => Icons.system_update_alt_rounded,
+      'active-hours' => Icons.schedule_rounded,
       'kiosk' => Icons.desktop_windows_outlined,
       'power' => Icons.battery_charging_full_rounded,
       'battery-saver' => Icons.battery_saver_rounded,
@@ -322,6 +324,45 @@ class PageLink extends StatelessWidget {
     reason: page.reason,
     onTap: onTap,
   );
+}
+
+class SettingsRelatedPages extends StatelessWidget {
+  const SettingsRelatedPages({
+    super.key,
+    required this.catalog,
+    required this.page,
+    required this.onPage,
+  });
+  final SettingsCatalog catalog;
+  final SettingsPageSpec page;
+  final ValueChanged<SettingsPageSpec> onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    if (page.children.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        const SettingsSectionTitle('Related settings'),
+        SettingsSurface(
+          padding: .zero,
+          child: Column(
+            children: [
+              for (final id in page.children)
+                PageLink(
+                  page: catalog.page(id),
+                  icon: pageIcon(
+                    catalog.page(id),
+                    catalog.category(catalog.page(id).category),
+                  ),
+                  onTap: () => onPage(catalog.page(id)),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// A whole-row link to another page with its availability beside the chevron.

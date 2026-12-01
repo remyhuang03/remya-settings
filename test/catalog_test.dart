@@ -9,6 +9,7 @@ import 'package:remya_settings/features/settings/presentation/settings_shell.dar
 import 'package:remya_settings/features/settings/presentation/settings_category_group.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:remya_settings/features/settings/domain/settings_catalog.dart';
 
 class _PowerReadClient extends SettingsClient {
@@ -123,6 +124,44 @@ void main() {
             (category.foreground.computeLuminance() + .05);
         expect(contrast, greaterThanOrEqualTo(4.5));
       }
+    },
+  );
+
+  testWidgets(
+    'narrow categories retain content space and keyboard page navigation',
+    (tester) async {
+      tester.view.physicalSize = const Size(540, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final navigation = ValueNotifier<String?>('network-status');
+      addTearDown(navigation.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsShell(
+            navigation: navigation,
+            catalog: SettingsCatalog.fromJson(readCatalog()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final picker = find.byKey(const ValueKey('page-picker-network'));
+      expect(tester.getSize(picker).height, lessThan(64));
+      expect(
+        tester.widget<SettingsDropdown<String>>(picker).selected,
+        'network-status',
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SettingsDropdown<String>>(picker).selected, 'wifi');
+      await tester.tap(find.byTooltip('Back').first);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SettingsDropdown<String>>(picker).selected,
+        'network-status',
+      );
     },
   );
 

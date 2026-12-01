@@ -250,20 +250,6 @@ class _AppDetailsState extends State<_AppDetails> {
               Text('Location: ${app.raw['location'] ?? 'Unavailable'}'),
               const SizedBox(height: 16),
               Text(app.reason),
-              const SizedBox(height: 16),
-              const ExpansionTile(
-                title: Text('Advanced'),
-                children: [
-                  ListTile(
-                    leading: Icon(Icons.construction_rounded),
-                    title: Text('Repair and reset'),
-                    subtitle: Text(
-                      'Not implemented. Application data is retained.',
-                    ),
-                    enabled: false,
-                  ),
-                ],
-              ),
             ],
           ),
         ),

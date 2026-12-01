@@ -166,13 +166,8 @@ class _RemyaSettingsAppState extends State<RemyaSettingsApp> {
               navigation: widget.navigation,
               scheduler: widget.scheduler,
               systemInformation: widget.systemInformation,
-              topStatus: widget.hostname == null
-                  ? null
-                  : HostnameStatus(
-                      controller: widget.hostname!,
-                      navigatorKey: _navigatorKey,
-                    ),
               status: SettingsStatus(
+                hostname: widget.hostname,
                 navigatorKey: _navigatorKey,
                 appearance: _appearance,
                 dateTime: widget.dateTime,

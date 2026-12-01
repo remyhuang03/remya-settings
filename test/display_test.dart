@@ -12,6 +12,7 @@ import 'package:remya_settings/features/display/data/display_backend.dart';
 import 'package:remya_settings/features/integration/settings_status.dart';
 import 'package:remya_settings/features/settings/domain/settings_catalog.dart';
 import 'package:remya_settings/features/settings/presentation/settings_shell.dart';
+import 'package:remya_settings/features/system_information/application/hostname_controller.dart';
 
 Map<String, dynamic> output(
   String name, {
@@ -284,6 +285,60 @@ void main() {
       expect(controller.errorMessage, contains('readback'));
     });
   });
+
+  testWidgets(
+    'compact global notices leave content visible and allow recovery',
+    (tester) async {
+      tester.view.physicalSize = const Size(650, 800);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      var reads = 0;
+      final hostname = HostnameController(
+        read: () async => {
+          'conflict': true,
+          'static_hostname': 'workstation',
+          'saved_static_hostname': 'laptop',
+          if (++reads == 1) 'error': 'Authorization failed',
+        },
+        renameName: (_) => throw StateError('unexpected rename'),
+        resolve: (source) async {
+          expect(source, 'system');
+          return {'conflict': false};
+        },
+      );
+      final client = SettingsClient();
+      final appearance = AppearanceController(client);
+      addTearDown(client.close);
+      addTearDown(appearance.dispose);
+      addTearDown(hostname.dispose);
+      await hostname.reload();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                const Expanded(child: Center(child: Text('Page contents'))),
+                SettingsStatus(appearance: appearance, hostname: hostname),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(SettingsStatus)).height, lessThan(65));
+      await tester.tap(find.text('Review 2 notices'));
+      await tester.pumpAndSettle();
+      expect(find.text('Device name needs attention'), findsOneWidget);
+      expect(find.text('Apply Settings configuration'), findsOneWidget);
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Authorization failed'), findsNothing);
+      await tester.ensureVisible(find.text('Use system configuration'));
+      await tester.tap(find.text('Use system configuration'));
+      await tester.pumpAndSettle();
+      expect(find.text('No settings need attention.'), findsOneWidget);
+    },
+  );
 
   group('Display page', () {
     Future<FakeDisplayBackend> pump(WidgetTester tester) async {

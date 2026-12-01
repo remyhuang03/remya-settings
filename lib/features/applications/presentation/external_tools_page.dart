@@ -1,10 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 
+import '../../settings/domain/settings_catalog.dart';
 import 'application_icon.dart';
 
 class ExternalToolsPage extends StatefulWidget {
-  const ExternalToolsPage({super.key, required this.read, required this.open});
+  const ExternalToolsPage({
+    super.key,
+    required this.page,
+    required this.read,
+    required this.open,
+  });
+  final SettingsPageSpec page;
   final Future<Map<String, dynamic>> Function() read;
   final Future<Map<String, dynamic>> Function(String) open;
   @override
@@ -51,9 +58,7 @@ class _ExternalToolsPageState extends State<ExternalToolsPage> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: .stretch,
     children: [
-      const Text(
-        'Open installed external settings applications. Each application manages its own configuration.',
-      ),
+      Text(widget.page.description),
       const SizedBox(height: 16),
       if (_tools == null && _error == null) const LinearProgressIndicator(),
       if (_busy) const LinearProgressIndicator(),
@@ -88,6 +93,15 @@ class _ExternalToolsPageState extends State<ExternalToolsPage> {
                           if (tool['launch_error'] case final String error)
                             Text(
                               error,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            )
+                          else if (widget.page.sections
+                                  .expand((s) => s.controls)
+                                  .where((c) => c.id == tool['id'])
+                                  .firstOrNull
+                              case final setting?)
+                            Text(
+                              setting.reason,
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                         ],

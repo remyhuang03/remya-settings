@@ -86,7 +86,6 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Start time'), findsNothing);
-      expect(find.text('Timing'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('$nightLightEnabledId-switch')),
       );
