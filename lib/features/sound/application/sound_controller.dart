@@ -15,6 +15,7 @@ class SoundController extends ChangeNotifier {
 
   Map get system => value['system'] as Map? ?? const {};
   List<Map> get devices => (system['devices'] as List? ?? []).cast<Map>();
+  List<Map> get cards => (system['cards'] as List? ?? []).cast<Map>();
   List<Map> get streams => (system['streams'] as List? ?? []).cast<Map>();
   bool get available => value['available'] == true;
   bool get canChange => available && !isBusy && errorMessage == null;
