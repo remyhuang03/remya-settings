@@ -603,7 +603,6 @@ class _SettingsShellState extends State<SettingsShell> {
       content = SettingsHome(catalog: widget.catalog, onCategory: _navigate);
     } else if (_category == 'about') {
       content = AboutPage(
-        catalog: widget.catalog,
         onLicenses: () => _navigate('licenses'),
         version: _appVersion ??= remyaAppVersion(),
       );

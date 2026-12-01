@@ -114,8 +114,6 @@ class _AppearanceService extends SettingsClient {
     return switch (arguments.single) {
       'catalog' => {
         'version': 1,
-        'sources': <Object>[],
-        'coverage': {'supported': 0, 'planned': 0, 'total': 0},
         'pages': <Object>[],
         'categories': <Object>[],
       },
