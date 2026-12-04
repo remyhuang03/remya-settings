@@ -17,9 +17,8 @@ A global system settings application for **Hyprland on Linux**, built with **Flu
 > [!CAUTION]
 > **Development preview**
 >
-> - **Under Active Development**: This software is in an early, experimental stage of development and has **not** reached a usable production state.
+> - This software is in an early, experimental stage of development and has **not** reached a usable production state.
 > - Available controls depend on the running services, permissions and connected hardware that Core detects.
-> - **Implemented Features Are Unstable**: Even the implemented integrations are unstable, subject to breaking changes, and may have incomplete hardware verification boundaries.
 
 **Install** · [Arch Linux](#arch-linux-aur) · [NixOS](#nixos-x86_64)
 
@@ -101,10 +100,14 @@ If you are upgrading from the old all-in-one Settings package, see
 Install with an AUR helper. It resolves the Core dependency.
 
 ```bash
+# paru
 paru -S remya-settings-git
+
+# or yay
+yay -S remya-settings-git
 ```
 
-The AUR recipe depends on `remya-core>=0.3.0`. The binary Core package can also
+The AUR recipe depends on `remya-core`. The binary Core package can also
 satisfy that dependency.
 
 ### NixOS (x86_64)
@@ -114,7 +117,7 @@ Add the release as a flake input. Include
 rebuild. It includes the matching Core package.
 
 ```nix
-inputs.remya-settings.url = "tarball+https://github.com/remyhuang03/remya-settings/releases/download/v0.1.0-dev.20261126.0/remya-settings-0.1.0-dev.20261126.0-nix-x86_64.tar.gz";
+inputs.remya-settings.url = "tarball+https://github.com/remyhuang03/remya-settings/releases/download/v0.1.0-dev.20261204.0/remya-settings-0.1.0-dev.20261204.0-nix-x86_64.tar.gz";
 ```
 
 Use NixOS for system updates and settings changes that require system
@@ -126,8 +129,8 @@ Install Core first. When installing from a Linux x86_64 release archive from [Gi
 
 ```bash
 sha256sum -c SHA256SUMS
-tar --zstd -xf remya_settings-0.1.0-dev.20261126.0-linux-x86_64.tar.zst
-cd remya_settings-0.1.0-dev.20261126.0-linux-x86_64
+tar --zstd -xf remya_settings-0.1.0-dev.20261204.0-linux-x86_64.tar.zst
+cd remya_settings-0.1.0-dev.20261204.0-linux-x86_64
 python tool/install.py
 ```
 
@@ -154,4 +157,4 @@ bundle, command, desktop entries and icon, and refuses to replace a running GUI.
 
 ## License
 
-Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+This project is released under the [PolyForm Noncommercial License 1.0.0](LICENSE). Third-party notices are included in `assets/licenses/`.
