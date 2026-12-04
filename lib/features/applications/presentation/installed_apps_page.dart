@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 
 import '../application/applications_controller.dart';
@@ -6,13 +7,8 @@ import 'application_icon.dart';
 import 'application_metadata.dart';
 
 class InstalledAppsPage extends StatefulWidget {
-  const InstalledAppsPage({
-    super.key,
-    required this.controller,
-    required this.formatDate,
-  });
+  const InstalledAppsPage({super.key, required this.controller});
   final ApplicationsController controller;
-  final Future<String> Function(String) formatDate;
   @override
   State<InstalledAppsPage> createState() => _InstalledAppsPageState();
 }
@@ -29,11 +25,7 @@ class _InstalledAppsPageState extends State<InstalledAppsPage> {
 
   Future<void> _details(InstalledApplication app) => showDialog<void>(
     context: context,
-    builder: (_) => _AppDetails(
-      app: app,
-      controller: widget.controller,
-      formatDate: widget.formatDate,
-    ),
+    builder: (_) => _AppDetails(app: app, controller: widget.controller),
   );
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -190,27 +182,14 @@ class _InstalledAppsPageState extends State<InstalledAppsPage> {
 }
 
 class _AppDetails extends StatefulWidget {
-  const _AppDetails({
-    required this.app,
-    required this.controller,
-    required this.formatDate,
-  });
+  const _AppDetails({required this.app, required this.controller});
   final InstalledApplication app;
   final ApplicationsController controller;
-  final Future<String> Function(String) formatDate;
   @override
   State<_AppDetails> createState() => _AppDetailsState();
 }
 
 class _AppDetailsState extends State<_AppDetails> {
-  late final Future<String>? _date = widget.app.installed == null
-      ? null
-      : widget.formatDate(
-          DateTime.fromMillisecondsSinceEpoch(
-            widget.app.installed! * 1000,
-            isUtc: true,
-          ).toLocal().toIso8601String().substring(0, 10),
-        );
   Future<void> _remove() async {
     final app = widget.app;
     final confirmed = await showDialog<bool>(
@@ -264,34 +243,13 @@ class _AppDetailsState extends State<_AppDetails> {
               ),
               const SizedBox(height: 12),
               Text('Package: ${app.raw['package'] ?? 'Not managed'}'),
-              FutureBuilder<String>(
-                future: _date,
-                builder: (context, snapshot) => Text(
-                  'Installed on: ${snapshot.data ?? (snapshot.hasError
-                          ? 'Unavailable'
-                          : _date == null
-                          ? 'Unavailable'
-                          : 'Reading…')}',
-                ),
+              Text(
+                'Installed on: ${app.installed == null ? 'Unavailable' : RemyaFormats.of(context).shortDate(DateTime.fromMillisecondsSinceEpoch(app.installed! * 1000))}',
               ),
               const SizedBox(height: 12),
               Text('Location: ${app.raw['location'] ?? 'Unavailable'}'),
               const SizedBox(height: 16),
               Text(app.reason),
-              const SizedBox(height: 16),
-              const ExpansionTile(
-                title: Text('Advanced'),
-                children: [
-                  ListTile(
-                    leading: Icon(Icons.construction_rounded),
-                    title: Text('Repair and reset'),
-                    subtitle: Text(
-                      'Not implemented. Application data is retained.',
-                    ),
-                    enabled: false,
-                  ),
-                ],
-              ),
             ],
           ),
         ),

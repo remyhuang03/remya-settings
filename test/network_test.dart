@@ -96,7 +96,6 @@ void main() {
       return state;
     },
     resolve: (_) async => state,
-    formatDate: (date) async => date,
     readTraffic: () async => {'interface': null},
   )..value = state;
 
@@ -140,7 +139,6 @@ void main() {
         read: () async => state,
         write: (_, _) async => throw StateError('write denied'),
         resolve: (_) async => throw StateError('resolve denied'),
-        formatDate: (date) async => date,
         readTraffic: () async => {'interface': null},
       );
       addTearDown(network.dispose);
@@ -453,7 +451,6 @@ void main() {
       read: () async => state,
       write: (_, _) async => state,
       resolve: (_) async => state,
-      formatDate: (date) async => date,
       readTraffic: () async {
         received += 2000;
         return {'interface': 'wlan0', 'rx_bytes': received, 'tx_bytes': 0};

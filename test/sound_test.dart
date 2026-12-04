@@ -194,6 +194,76 @@ void main() {
     });
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('device profiles and ports send scoped live changes', (
+    tester,
+  ) async {
+    Map<String, String> choice(
+      String name,
+      String description, [
+      String availability = 'available',
+    ]) => {
+      'name': name,
+      'description': description,
+      'availability': availability,
+    };
+
+    final system = snapshot['system'] as Map;
+    system['cards'] = [
+      {
+        'name': 'card0',
+        'description': 'Built-in audio',
+        'active_profile': 'duplex',
+        'profiles': [
+          choice('duplex', 'Stereo input and output'),
+          choice('off', 'Off'),
+          choice('surround', 'Digital surround', 'unavailable'),
+        ],
+      },
+    ];
+    final speakers = (system['devices'] as List).first as Map;
+    speakers['active_port'] = 'speaker';
+    speakers['ports'] = [
+      choice('speaker', 'Internal speaker'),
+      choice('headphones', 'Headphone jack', 'unknown'),
+    ];
+
+    await host(tester, 'sound-devices');
+    expect(find.text('Device profile'), findsNothing);
+    final advanced = find.text('Advanced');
+    await tester.ensureVisible(advanced);
+    await tester.tap(advanced);
+    await tester.pumpAndSettle();
+
+    final profile = find.text('Stereo input and output');
+    await tester.ensureVisible(profile);
+    await tester.tap(profile);
+    await tester.pumpAndSettle();
+    final unavailable = find.ancestor(
+      of: find.text('Digital surround (unavailable)'),
+      matching: find.byType(MenuItemButton),
+    );
+    expect(tester.widget<MenuItemButton>(unavailable).onPressed, isNull);
+    await tester.tap(find.text('Off'));
+    await tester.pumpAndSettle();
+    expect(writes.single.$1, soundPipewireProfileSettingId);
+    expect(writes.single.$2, {'card': 'card0', 'profile': 'off'});
+
+    final port = find.text('Internal speaker');
+    await tester.ensureVisible(port);
+    await tester.tap(port);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Headphone jack'));
+    await tester.pumpAndSettle();
+    expect(writes.last.$1, soundPipewirePortSettingId);
+    expect(writes.last.$2, {
+      'direction': 'output',
+      'name': 'speakers',
+      'port': 'headphones',
+    });
+    expect(find.text('Input port'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Sound pages fit a narrow viewport with actual device readouts', (
     tester,
   ) async {

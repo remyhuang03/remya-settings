@@ -14,9 +14,6 @@ enum SettingAvailability {
 
 enum SettingKind { toggle, choice, slider, action, info, text, color }
 
-/// Control counts over the whole catalog, as reported by remyad.
-typedef SettingsCoverage = ({int supported, int planned, int total});
-
 class SettingsCatalog extends ChangeNotifier {
   SettingsCatalog({required this.categories, required this.pages}) {
     final categoryIds = categories.map((c) => c.id).toSet();
@@ -77,17 +74,6 @@ class SettingsCatalog extends ChangeNotifier {
       ],
       pages: _objects(json, 'pages').map(SettingsPageSpec.summary).toList(),
     );
-    catalog.sources = _objects(json, 'sources');
-    catalog.coverage = switch (json['coverage']) {
-      {
-        'supported': final int supported,
-        'planned': final int planned,
-        'total': final int total,
-      }
-          when supported >= 0 && planned >= 0 && supported + planned == total =>
-        (supported: supported, planned: planned, total: total),
-      _ => throw const FormatException('Invalid catalog coverage'),
-    };
     catalog._client = connection;
     catalog._ownsClient = ownsClient;
     catalog._changes = connection.changes.listen(
@@ -106,7 +92,6 @@ class SettingsCatalog extends ChangeNotifier {
   SettingsClient? _client;
   bool _ownsClient = false;
   StreamSubscription<SettingsChange>? _changes;
-  List<Map<String, dynamic>> sources = const [];
   final Set<String> loadingPages = {};
   final Map<String, Object> pageErrors = {};
   final Set<String> _loaded = {};
@@ -200,6 +185,7 @@ class SettingsCatalog extends ChangeNotifier {
       'defaults': 'default-apps',
       'active-hours': 'updates',
       'accessibility-vision': 'text-size',
+      'accessibility-interaction': 'input',
       'graphics': 'desktop',
       'multitasking': 'desktop',
       'workspaces': 'desktop',
@@ -211,6 +197,7 @@ class SettingsCatalog extends ChangeNotifier {
     };
     if (aliases[page.id] case final feature?) yield feature;
     if (page.id == 'cursor') yield 'themes';
+    if (page.id == 'accessibility-vision') yield 'desktop';
   }
 
   Future<void> refreshPages() {
@@ -249,9 +236,7 @@ class SettingsCatalog extends ChangeNotifier {
 
   String _query = '';
   int _searchRequest = 0;
-  List<SettingsPageSpec> _results = [];
-  List<Map<String, dynamic>> searchResults = [];
-  List<AppSearchResult> appResults = [];
+  List<SettingsSearchResult> searchResults = [];
   bool searching = false;
   Object? searchError;
   Future<void> _search(String query) async {
@@ -264,24 +249,15 @@ class SettingsCatalog extends ChangeNotifier {
       final result = await _client!.call('Search', [query]);
       if (!current()) return;
       final rows = _objects(result, 'pages');
-      final ids = rows
-          .where((p) => !p.containsKey('app'))
-          .map((p) => _string(p, 'id'))
-          .toSet();
-      final appRows = [
-        for (final row in rows)
-          if (row.containsKey('app'))
-            (
-              app: _string(row, 'app'),
-              page: _string(row, 'page'),
-              title: _string(row, 'title'),
-            ),
-      ];
-      searchResults = rows;
-      appResults = appRows;
-      _results = pages.where((p) => ids.contains(p.id)).toList();
-      // App results are labeled with their registration title.
-      if (appRows.isNotEmpty && apps == null) unawaited(loadApps());
+      final parsed = rows.map(SettingsSearchResult.fromJson).toList();
+      // Resolve system page IDs before publishing a new batch of results.
+      for (final row in parsed.where((row) => row.app == null)) {
+        page(row.page);
+      }
+      searchResults = parsed;
+      if (apps == null && parsed.any((row) => row.app != null)) {
+        unawaited(loadApps());
+      }
     } catch (failure) {
       if (current()) searchError = failure;
     } finally {
@@ -325,15 +301,10 @@ class SettingsCatalog extends ChangeNotifier {
     ];
   }
 
-  /// Null for a catalog not loaded from remyad.
-  SettingsCoverage? coverage;
-
-  List<SettingsPageSpec> search(String query) {
-    if (_disposed || _client == null) return [];
+  void search(String query) {
+    if (_disposed || _client == null) return;
     if (_query != query) {
       _query = query;
-      _results = [];
-      appResults = [];
       searchResults = [];
       if (query.isEmpty) {
         _searchRequest++;
@@ -343,7 +314,6 @@ class SettingsCatalog extends ChangeNotifier {
         unawaited(_search(query));
       }
     }
-    return _results;
   }
 
   Future<void> retrySearch() => _search(_query);
@@ -390,7 +360,38 @@ const remyaAppsCategory = SettingsCategory(
   icon: 'remya_apps',
 );
 
-typedef AppSearchResult = ({String app, String page, String title});
+class SettingsSearchResult {
+  const SettingsSearchResult({
+    required this.id,
+    required this.title,
+    required this.page,
+    this.app,
+    this.setting,
+  });
+
+  factory SettingsSearchResult.fromJson(Map<String, dynamic> row) {
+    final id = _string(row, 'id');
+    return SettingsSearchResult(
+      id: id,
+      title: _string(row, 'title'),
+      page: row.containsKey('app') ? _string(row, 'page') : id,
+      app: row.containsKey('app') ? _string(row, 'app') : null,
+      setting: switch (row['match']) {
+        final Map<String, dynamic> control => (
+          id: _string(control, 'id'),
+          title: _string(control, 'title'),
+        ),
+        _ => null,
+      },
+    );
+  }
+
+  final String id;
+  final String title;
+  final String page;
+  final String? app;
+  final ({String id, String title})? setting;
+}
 
 class RemyaApp {
   const RemyaApp({
@@ -471,10 +472,10 @@ class SettingsPageSpec {
         id: _string(json, 'id'),
         category: _string(json, 'category'),
         title: _string(json, 'title'),
-        description: '',
-        preview: '',
-        availability: .planned,
-        reason: 'Page details have not been loaded',
+        description: _string(json, 'description'),
+        preview: _string(json, 'preview'),
+        availability: .values.byName(_string(json, 'availability')),
+        reason: _string(json, 'reason'),
         windowsUris: const [],
         children: const [],
         sections: const [],

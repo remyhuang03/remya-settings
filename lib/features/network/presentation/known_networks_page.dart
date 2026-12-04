@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/remya_client.dart';
 
@@ -72,15 +73,16 @@ class _KnownNetworksPageState extends State<KnownNetworksPage> {
                 onChanged: (value) => setState(() => _query = value.trim()),
               ),
             ),
-            FilledButton.icon(
+            SettingsButton(
               key: const ValueKey(knownNetworkAddSettingId),
+              variant: .filled,
               onPressed:
                   _controller.isBusy ||
                       !_controller.allowed('settings.modify.system')
                   ? null
                   : _add,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add network'),
+              label: 'Add network',
             ),
           ],
           empty: const Text('No saved networks found'),
@@ -175,7 +177,7 @@ class _ProfileTile extends StatelessWidget {
 
   List<Widget> _rows(BuildContext context, String security, bool active) => [
     settingsRows([
-      _LastConnected(profile: profile, controller: controller),
+      _LastConnected(profile: profile),
       if (!active && controller.wifiEnabled)
         SettingRow(
           id: wifiConnectSettingId,
@@ -184,7 +186,8 @@ class _ProfileTile extends StatelessWidget {
                 ? 'Connect to this hidden network'
                 : 'Connect to this network',
           ),
-          control: FilledButton.icon(
+          control: SettingsButton(
+            variant: .filled,
             onPressed:
                 controller.isBusy ||
                     controller.connecting != null ||
@@ -198,7 +201,7 @@ class _ProfileTile extends StatelessWidget {
                     ),
                   ),
             icon: const Icon(Icons.wifi_rounded),
-            label: const Text('Connect'),
+            label: 'Connect',
           ),
         ),
       if (profile['read_only'] == true)
@@ -294,17 +297,17 @@ class _ProfileTile extends StatelessWidget {
         SettingRow(
           id: knownNetworkPasswordSettingId,
           label: const Text('Password'),
-          control: FilledButton.tonalIcon(
+          control: SettingsButton(
             onPressed: _editable ? () => _changePassword(context) : null,
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Change'),
+            label: 'Change',
           ),
         ),
       SettingRow(
         id: knownNetworkForgetSettingId,
         label: const Text('Forget this network'),
-        control: FilledButton.tonalIcon(
-          style: destructiveTonalButtonStyle(context),
+        control: SettingsButton(
+          variant: .destructive,
           onPressed:
               controller.isBusy ||
                   profile['read_only'] == true ||
@@ -312,7 +315,7 @@ class _ProfileTile extends StatelessWidget {
               ? null
               : () => _forget(context),
           icon: const Icon(Icons.delete_outline_rounded),
-          label: const Text('Forget'),
+          label: 'Forget',
         ),
       ),
     ]),
@@ -376,31 +379,22 @@ class _PriorityRow extends StatelessWidget {
   }
 }
 
-/// Formats through the service so the date follows the system LC_TIME.
 class _LastConnected extends StatelessWidget {
-  const _LastConnected({required this.profile, required this.controller});
+  const _LastConnected({required this.profile});
   final Map profile;
-  final NetworkController controller;
-
-  Future<String> _text() async {
-    final seconds = profile['last_connected'] as int;
-    if (seconds == 0) return 'Never';
-    final date = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
-    String two(int value) => value.toString().padLeft(2, '0');
-    return controller.formatDate(
-      '${date.year}-${two(date.month)}-${two(date.day)}',
-    );
-  }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<String>(
-    future: _text(),
-    builder: (context, snapshot) => NetworkInfoRow(
+  Widget build(BuildContext context) {
+    final seconds = profile['last_connected'] as int;
+    return NetworkInfoRow(
       id: 'known-networks.last-connected',
       label: 'Last connected',
-      value: snapshot.data ?? (snapshot.hasError ? 'Unknown' : ''),
-    ),
-  );
+      value: seconds == 0
+          ? 'Never'
+          : RemyaFormats.of(context)
+                .shortDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000)),
+    );
+  }
 }
 
 class _AddNetworkDialog extends StatefulWidget {

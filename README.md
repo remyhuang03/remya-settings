@@ -15,12 +15,11 @@
 A global system settings application for **Hyprland on Linux**, built with **Flutter**, **Material Design 3 Expressive**, and [**Remya Core**](https://github.com/remyhuang03/remya-core). Layout and information architecture are inspired by modern desktop settings benchmarks like Windows 11 Settings, while tailored and diverged for native Linux and Hyprland workflows.
 
 > [!CAUTION]
-> **Early Development & Preview Only — Not Ready for Daily Use**
+> **Development preview**
 >
 > - **Under Active Development**: This software is in an early, experimental stage of development and has **not** reached a usable production state.
-> - **Many Features Unavailable**: Core reports which controls have verified integrations and which remain UI-only previews (`planned`).
+> - Available controls depend on the running services, permissions and connected hardware that Core detects.
 > - **Implemented Features Are Unstable**: Even the implemented integrations are unstable, subject to breaking changes, and may have incomplete hardware verification boundaries.
-> - **For Preview & Evaluation Only**: This repository is currently intended strictly for design preview and development reference. Use at your own risk on real systems.
 
 **Install** · [Arch Linux](#arch-linux-aur) · [NixOS](#nixos-x86_64)
 
@@ -31,14 +30,12 @@ A global system settings application for **Hyprland on Linux**, built with **Flu
 - **Apps and Storage**. Oversee default MIME handlers, installed software, AppImage packages, and XDG session autostart entries. Inspect drive partitions, track usage, and clean package caches using [Default apps](https://github.com/remyhuang03/remya-core/blob/main/docs/default-apps.md), [Installed apps](https://github.com/remyhuang03/remya-core/blob/main/docs/installed-apps.md), [AppImages](https://github.com/remyhuang03/remya-core/blob/main/docs/appimages.md), [Startup](https://github.com/remyhuang03/remya-core/blob/main/docs/startup.md), and [Storage](https://github.com/remyhuang03/remya-core/blob/main/docs/storage.md).
 - **System and Power**. Track battery metrics, idle policies, hardware specifications, user avatars, languages, locales, and time synchronization. Configure Energy Saver thresholds, AI providers and usage monitoring, and manage software upgrades through [Power](https://github.com/remyhuang03/remya-core/blob/main/docs/power.md) and [System updates](https://github.com/remyhuang03/remya-core/blob/main/docs/updates.md).
 
-## Settings Catalog & Coverage
+## Finding settings
 
-Browse Home, category pages, and About; search settings through Core, follow related pages, and inspect third-party licenses.
-
-- **Current Catalog**: Loaded from Remya Core; the GUI does not maintain its own catalog copy.
-- **Desktop Reference & Inspiration**: Draws reference from applicable desktop settings benchmarks (including Windows 11 reference taxonomies), retaining relevant pages, controls, URI names, and hierarchy structures as design inspiration while departing where native Linux and Hyprland workflows differ. Removed Windows-only features are excluded from coverage records. See [research, sources, and limitations](https://github.com/remyhuang03/remya-core/blob/main/docs/windows-settings-research.md).
-- **Hyprland Extensions**: Retains controls based on official configuration documentation and ecosystem tools, merging related previews into ordinary pages’ Advanced sections. See [Hyprland sources and version limits](https://github.com/remyhuang03/remya-core/blob/main/docs/hyprland-settings-research.md).
-- **Availability & Tracking**: Every setting declares availability (`available` or `planned`). Unavailable controls remain disabled while allowing navigation to preview pages; contextually inapplicable options are hidden automatically. The catalog's `availability` and `reason` fields are the tracker; verification evidence lives in each feature document.
+Browse settings by category or search by name, control ID, or Hyprland option.
+Advanced options are grouped on the page they affect. Core reports which
+controls the current hardware and services support. See the
+[category guide](docs/gui-client.md#category-navigation) for an overview.
 
 ## Architecture & Resident Service
 
@@ -83,30 +80,6 @@ fvm flutter run -d linux
 ```
 
 The repository pins Flutter in `.fvmrc` and Rust with rustfmt and Clippy in `rust-toolchain.toml`. See `AGENTS.md` for project rules and guidelines.
-
-### NixOS development
-
-Use sibling Settings and Core checkouts. Follow `../remya-core/docs/nixos-debug.md`
-to start Core and use the same XDG roots in a terminal in the guest's Hyprland
-session. From the Settings checkout, enter the Nix shell and run the debug GUI.
-
-```sh
-nix-shell -I nixpkgs=channel:nixos-unstable
-fvm install --no-setup --skip-pub-get
-fvm flutter precache --linux
-fvm flutter pub get --enforce-lockfile
-fvm flutter run -d linux
-```
-
-Open Home and confirm it loads the live Core catalog. Camera preview also
-needs a guest PipeWire session and a camera visible to the guest.
-
-If VMware's virtual GPU rejects the Wayland DMA-BUF, start the debug bundle with
-Mesa software rendering in the same shell.
-
-```sh
-LIBGL_ALWAYS_SOFTWARE=1 ./build/linux/x64/debug/bundle/remya_settings
-```
 
 ### Code Quality & Verification
 
@@ -175,8 +148,8 @@ bundle, command, desktop entries and icon, and refuses to replace a running GUI.
 
 ## Usage & Keyboard Shortcuts
 
-- **Search**: `Ctrl+F` or `Ctrl+E` focuses search; `Escape` clears search.
-- **Navigation**: `Alt+Left` navigates back through history.
+- **Search**. Press `Ctrl+K`, `Ctrl+F`, or `Ctrl+E` to focus search. Use the arrow keys to choose a result, `Enter` to open it, and `Escape` to dismiss search.
+- **Navigation**. Use `Ctrl+Page Up` and `Ctrl+Page Down` to switch pages within a category. `Alt+Left` goes back.
 - **Window Geometry**: Minimum window size is 360 × 600 logical pixels; initial requested size is 1,280 × 720. Compositor tiling rules may override requested geometry.
 
 ## License

@@ -218,6 +218,42 @@ class _SoundPageState extends State<SoundPage> {
     return null;
   }
 
+  List<Widget> _routingRows() => [
+    if (_setting(soundPipewireProfileSettingId)?.availability == .available)
+      for (final card in controller.cards)
+        if (card['profiles'] case final List profiles when profiles.isNotEmpty)
+          _RoutingRow(
+            id: '$soundPipewireProfileSettingId:${card['name']}',
+            name: card['description'] as String,
+            field: 'Device profile',
+            active: card['active_profile'] as String?,
+            choices: profiles.cast<Map>(),
+            enabled: controller.canChange,
+            onSelected: (profile) => controller.set(
+              soundPipewireProfileSettingId,
+              {'card': card['name'], 'profile': profile},
+            ),
+          ),
+    if (_setting(soundPipewirePortSettingId)?.availability == .available)
+      for (final device in controller.devices)
+        if (device['ports'] case final List ports when ports.isNotEmpty)
+          _RoutingRow(
+            id: '$soundPipewirePortSettingId:${device['direction']}:${device['name']}',
+            name: device['description'] as String,
+            field: device['direction'] == 'output'
+                ? 'Output port'
+                : 'Input port',
+            active: device['active_port'] as String?,
+            choices: ports.cast<Map>(),
+            enabled: controller.canChange,
+            onSelected: (port) => controller.set(soundPipewirePortSettingId, {
+              'direction': device['direction'],
+              'name': device['name'],
+              'port': port,
+            }),
+          ),
+  ];
+
   Future<void> _pickBell(FeatureOptionsController desktop) async {
     final path = await widget.pickBellFile();
     if (path != null && path.isNotEmpty) {
@@ -279,11 +315,11 @@ class _SoundPageState extends State<SoundPage> {
                 : null,
           ),
           if (customPath != null)
-            OutlinedButton.icon(
+            SettingsButton(
               key: const ValueKey('sound.compositor-bell-browse'),
               onPressed: enabled ? () => _pickBell(desktop) : null,
-              icon: const Icon(Icons.folder_open_rounded, size: 18),
-              label: const Text('Browse'),
+              icon: const Icon(Icons.folder_open_rounded),
+              label: 'Browse',
             ),
         ],
       ),
@@ -299,52 +335,127 @@ class _SoundPageState extends State<SoundPage> {
         .toList();
     return ListenableBuilder(
       listenable: Listenable.merge([controller, ?desktop]),
-      builder: (context, _) => Column(
-        crossAxisAlignment: .stretch,
-        children: [
-          if (controller.isBusy || (desktop?.isBusy ?? false))
-            const LinearProgressIndicator(),
-          if (desktop?.errorMessage case final error?)
-            SettingsErrorCard(message: error, onRetry: desktop!.reload),
-          if (desktop != null && desktop.isLoaded) ...[
-            if (desktop.writeBlocked case final reason?)
-              SettingsErrorCard(message: reason, onRetry: desktop.reload),
-            if (desktop.hasConflict && widget.catalog != null)
-              InputConflictCard(
-                controls: widget.catalog!.pages.expand((p) => p.controls),
-                controller: desktop,
-                title: 'Desktop settings differ from saved Settings',
+      builder: (context, _) {
+        final routes = _routingRows();
+        return Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            if (controller.isBusy || (desktop?.isBusy ?? false))
+              const LinearProgressIndicator(),
+            if (controller.errorMessage case final error?)
+              SettingsErrorCard(
+                message: error,
+                actionLabel: 'Refresh audio',
+                onRetry: controller.isBusy ? null : controller.refresh,
+              ),
+            if (desktop?.errorMessage case final error?)
+              SettingsErrorCard(message: error, onRetry: desktop!.reload),
+            if (desktop != null && desktop.isLoaded) ...[
+              if (desktop.writeBlocked case final reason?)
+                SettingsErrorCard(message: reason, onRetry: desktop.reload),
+              if (desktop.hasConflict && widget.catalog != null)
+                InputConflictCard(
+                  controls: widget.catalog!.pages.expand((p) => p.controls),
+                  controller: desktop,
+                  title: 'Desktop settings differ from saved Settings',
+                ),
+            ],
+            if (controller.system.isEmpty && controller.errorMessage == null)
+              const SettingsSurface(
+                child: Text(
+                  'Audio service unavailable. Start PipeWire, pipewire-pulse and WirePlumber.',
+                ),
+              ),
+            if (controller.system.isNotEmpty)
+              switch (widget.page.id) {
+                'sound-volume' => Column(
+                  crossAxisAlignment: .stretch,
+                  children: [_direction('output'), _direction('input')],
+                ),
+                'volume-mixer' => _mixer(),
+                _ => _devices(),
+              },
+            if (bellSetting != null ||
+                routes.isNotEmpty ||
+                unavailable.isNotEmpty)
+              AdvancedSection(
+                storageKey: PageStorageKey('${widget.page.id}-advanced'),
+                child: KeyedSubtree(
+                  key: PageStorageKey('${widget.page.id}-advanced-body'),
+                  child: settingsRows([
+                    if (bellSetting != null)
+                      _compositorBellRow(bellSetting, desktop),
+                    ...routes,
+                    for (final setting in unavailable)
+                      SettingControlTile(setting),
+                  ]),
+                ),
               ),
           ],
-          if (!controller.available)
-            const SettingsSurface(
-              child: Text(
-                'Audio service unavailable. Start PipeWire, pipewire-pulse and WirePlumber.',
-              ),
-            )
-          else
-            switch (widget.page.id) {
-              'sound-volume' => Column(
-                crossAxisAlignment: .stretch,
-                children: [_direction('output'), _direction('input')],
-              ),
-              'volume-mixer' => _mixer(),
-              _ => _devices(),
-            },
-          if (bellSetting != null || unavailable.isNotEmpty)
-            AdvancedSection(
-              storageKey: PageStorageKey('${widget.page.id}-advanced'),
-              child: KeyedSubtree(
-                key: PageStorageKey('${widget.page.id}-advanced-body'),
-                child: settingsRows([
-                  if (bellSetting != null)
-                    _compositorBellRow(bellSetting, desktop),
-                  for (final setting in unavailable)
-                    SettingControlTile(setting),
-                ]),
-              ),
-            ),
-        ],
+        );
+      },
+    );
+  }
+}
+
+class _RoutingRow extends StatelessWidget {
+  const _RoutingRow({
+    required this.id,
+    required this.name,
+    required this.field,
+    required this.active,
+    required this.choices,
+    required this.enabled,
+    required this.onSelected,
+  });
+
+  final String id;
+  final String name;
+  final String field;
+  final String? active;
+  final List<Map> choices;
+  final bool enabled;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    const unavailableIcon = Icon(Icons.block_rounded, size: 18);
+    final options = [
+      for (final choice in choices)
+        if (choice['availability'] == 'unavailable')
+          SettingsChoiceOption(
+            value: choice['name'] as String,
+            label: "${choice['description']} (unavailable)",
+            leadingIcon: unavailableIcon,
+            enabled: false,
+          )
+        else
+          SettingsChoiceOption(
+            value: choice['name'] as String,
+            label: choice['description'] as String,
+          ),
+    ];
+    return SettingRow(
+      id: id,
+      label: SettingLabel(name, description: field),
+      control: SettingsDropdown<String>.options(
+        key: ValueKey('$id-choice'),
+        options: options,
+        selected: active,
+        label: '$name $field',
+        hintText: 'No active selection',
+        leadingIcon:
+            options.any((option) => option.value == active && !option.enabled)
+            ? unavailableIcon
+            : null,
+        width: 280,
+        onSelected:
+            enabled &&
+                options.any(
+                  (option) => option.enabled && option.value != active,
+                )
+            ? onSelected
+            : null,
       ),
     );
   }
@@ -440,7 +551,7 @@ class _StreamRow extends StatelessWidget {
       'index': stream['index'],
       'client': stream['client'],
     };
-    final enabled = !controller.isBusy && controller.available;
+    final enabled = controller.canChange;
     return _ListItem(
       divider: divider,
       icon: direction == 'output'
@@ -597,17 +708,12 @@ class _VolumeRowState extends State<_VolumeRow> {
       ),
       control: SizedBox(
         width: 280,
-        child: Slider(
-          value: value.clamp(0, 150),
+        child: SettingsSlider(
+          value: widget.value,
           max: 150,
-          semanticFormatterCallback: (v) => '${widget.label} ${v.round()}%',
-          onChanged: widget.enabled ? (v) => setState(() => _draft = v) : null,
-          onChangeEnd: widget.enabled
-              ? (v) {
-                  setState(() => _draft = null);
-                  widget.onChanged(v.clamp(0, 150));
-                }
-              : null,
+          label: (v) => '${widget.label} ${v.round()}%',
+          onPreview: (v) => setState(() => _draft = v),
+          onChanged: widget.enabled ? widget.onChanged : null,
         ),
       ),
     );

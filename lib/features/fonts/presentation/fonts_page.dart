@@ -33,12 +33,16 @@ class FontsPage extends StatefulWidget {
     required this.controller,
     this.catalog,
     this.client,
+    this.onAppFonts,
     this.pickFiles = _pickWithDialog,
   });
   final SettingsPageSpec page;
   final FontsController controller;
   final SettingsCatalog? catalog;
   final SettingsClient? client;
+
+  /// Opens the page with the fonts of Remy'a apps.
+  final VoidCallback? onAppFonts;
   final FontFilePicker pickFiles;
 
   @override
@@ -153,6 +157,20 @@ class _FontsPageState extends State<FontsPage> {
                   title: 'Desktop settings differ from saved Settings',
                 ),
             ],
+            if (widget.onAppFonts case final open?)
+              Padding(
+                padding: const .only(bottom: 12),
+                child: SettingsSurface(
+                  padding: .zero,
+                  child: SettingsLinkRow(
+                    key: const ValueKey('app-fonts'),
+                    icon: Icons.text_fields_rounded,
+                    title: "Remy'a app fonts",
+                    subtitle: 'Colors and themes',
+                    onTap: open,
+                  ),
+                ),
+              ),
             SettingsList(
               title: controller.loaded
                   ? '${matches.length} font families'
@@ -172,11 +190,12 @@ class _FontsPageState extends State<FontsPage> {
                 ),
                 Tooltip(
                   message: _setting(fontsInstallSettingId).reason,
-                  child: FilledButton.icon(
+                  child: SettingsButton(
                     key: const ValueKey('fonts-install'),
+                    variant: .filled,
                     onPressed: controller.isBusy ? null : _install,
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Install fonts'),
+                    label: 'Install fonts',
                   ),
                 ),
               ],

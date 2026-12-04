@@ -1,3 +1,6 @@
+import '../../accessibility/presentation/interaction_page.dart';
+import '../../backup/presentation/backup_page.dart';
+import '../../search_index/presentation/search_index_page.dart';
 import '../../ai/presentation/ai_providers_page.dart';
 import '../../printers/presentation/printers_page.dart';
 import '../../remya_apps/presentation/remya_apps_page.dart';
@@ -15,6 +18,8 @@ import '../../updates/presentation/updates_page.dart';
 import '../../sound/application/sound_controller.dart';
 import '../../sound/presentation/sound_page.dart';
 import '../../account/presentation/account_information_page.dart';
+import '../../kiosk/presentation/kiosk_page.dart';
+import '../../passkeys/presentation/passkeys_page.dart';
 import '../../bluetooth/application/bluetooth_controller.dart';
 import '../../bluetooth/presentation/bluetooth_page.dart';
 import '../../applications/presentation/external_tools_page.dart';
@@ -61,9 +66,12 @@ import '../../fonts/application/fonts_controller.dart';
 import '../../fonts/presentation/fonts_page.dart';
 import '../domain/settings_catalog.dart';
 import 'settings_content.dart';
+import 'setting_reveal.dart';
 import 'settings_category_group.dart';
 import '../../integration/settings_scheduler.dart';
 import 'settings_widgets.dart';
+
+part 'settings_search.dart';
 
 class SettingsShell extends StatefulWidget {
   const SettingsShell({
@@ -73,7 +81,6 @@ class SettingsShell extends StatefulWidget {
     this.appearance,
     this.scheduler,
     this.status,
-    this.topStatus,
     this.systemInformation,
     this.account,
     this.sound,
@@ -90,7 +97,6 @@ class SettingsShell extends StatefulWidget {
   final SettingsCatalog catalog;
   final SystemInformationReader? systemInformation;
   final Widget? status;
-  final Widget? topStatus;
   final SettingsScheduler? scheduler;
   final ValueNotifier<String?>? navigation;
 
@@ -101,6 +107,12 @@ class SettingsShell extends StatefulWidget {
 class _SettingsShellState extends State<SettingsShell> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
+  final _compactSearchButton = FocusNode();
+  final _shellFocus = FocusNode(skipTraversal: true);
+  final _selectedResult = GlobalKey();
+  FocusNode? _previousFocus;
+  int _selected = 0;
+  SettingReveal? _reveal;
   final _history = <({String category, String? page})>[];
   String _category = 'home';
   SettingsPageSpec? _page;
@@ -109,14 +121,84 @@ class _SettingsShellState extends State<SettingsShell> {
   int _navigationRequest = 0;
 
   /// The page a navigation is loading or failed to load; the previous page stays shown.
-  ({String category, SettingsPageSpec page})? _target;
+  ({String category, SettingsPageSpec page, String? control})? _target;
   Future<String?>? _appVersion;
 
   void _focusSearch() {
+    if (!_searchFocus.hasFocus) {
+      _previousFocus = FocusManager.instance.primaryFocus;
+    }
     setState(() => _searchOpen = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _searchFocus.requestFocus();
+      if (!mounted || !_searchOpen) return;
+      _searchFocus.requestFocus();
+      _searchController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _searchController.text.length,
+      );
     });
+  }
+
+  void _changeSearch(String value) {
+    ++_navigationRequest;
+    widget.catalog.search(value);
+    setState(() {
+      _target = null;
+      _selected = 0;
+      _query = value;
+    });
+  }
+
+  void _dismissSearch() {
+    _changeSearch('');
+    _searchController.clear();
+    setState(() => _searchOpen = false);
+    final previous = _previousFocus;
+    _previousFocus = null;
+    if (previous?.context != null && previous!.canRequestFocus) {
+      previous.requestFocus();
+    } else {
+      final fallback = _compactSearchButton.context == null
+          ? _shellFocus
+          : _compactSearchButton;
+      fallback.requestFocus();
+    }
+  }
+
+  int get _lastSearchResult =>
+      widget.catalog.searching || widget.catalog.searchError != null
+      ? -1
+      : widget.catalog.searchResults.length - 1;
+
+  void _stepSearch(int step) {
+    final last = _lastSearchResult;
+    if (last < 0) return;
+    setState(() => _selected = (_selected + step).clamp(0, last));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_selectedResult.currentContext case final row?) {
+        Scrollable.ensureVisible(
+          row,
+          alignmentPolicy: step > 0
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+              : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        );
+      }
+    });
+  }
+
+  void _activateSearch() {
+    final last = _lastSearchResult;
+    if (last < 0) return;
+    _openResult(widget.catalog.searchResults[_selected.clamp(0, last)]);
+  }
+
+  void _openResult(SettingsSearchResult hit) {
+    if (hit.app case final app?) {
+      openRemyaApp(context, widget.catalog, app, hit.page);
+    } else {
+      final page = widget.catalog.page(hit.page);
+      _navigate(page.category, page, hit.setting?.id);
+    }
   }
 
   @override
@@ -156,18 +238,23 @@ class _SettingsShellState extends State<SettingsShell> {
     widget.navigation?.removeListener(_externalNavigation);
     _searchController.dispose();
     _searchFocus.dispose();
+    _compactSearchButton.dispose();
+    _shellFocus.dispose();
     super.dispose();
   }
 
   void _catalogChanged() {
-    if (mounted) {
-      setState(() {
-        if (_page != null) _page = widget.catalog.page(_page!.id);
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      if (_page != null) _page = widget.catalog.page(_page!.id);
+    });
   }
 
-  void _navigate(String category, [SettingsPageSpec? page]) async {
+  void _navigate(
+    String category, [
+    SettingsPageSpec? page,
+    String? control,
+  ]) async {
     final request = ++_navigationRequest;
     widget.scheduler?.refresh();
     setState(() => _target = null);
@@ -182,7 +269,11 @@ class _SettingsShellState extends State<SettingsShell> {
     if (target != null) {
       final pending = widget.catalog.openPage(target);
       setState(
-        () => _target = (category: category, page: widget.catalog.page(target)),
+        () => _target = (
+          category: category,
+          page: widget.catalog.page(target),
+          control: control,
+        ),
       );
       await pending;
       if (!mounted ||
@@ -198,9 +289,14 @@ class _SettingsShellState extends State<SettingsShell> {
     }
     widget.catalog.search('');
     setState(() {
-      _history.add((category: _category, page: _page?.id));
+      if (_category != category || _page?.id != page?.id) {
+        _history.add((category: _category, page: _page?.id));
+      }
+      _searchOpen = false;
+      if (_searchFocus.hasFocus) _shellFocus.requestFocus();
       _category = category;
       _page = page;
+      _reveal = control == null ? null : SettingReveal(control);
       _query = '';
       _searchController.clear();
     });
@@ -208,13 +304,18 @@ class _SettingsShellState extends State<SettingsShell> {
 
   void _openPage(SettingsPageSpec page) => _navigate(page.category, page);
 
+  void _cyclePage(int offset) {
+    if (_page == null || _query.isNotEmpty) return;
+    final pages = widget.catalog.inCategory(_category);
+    if (pages.length < 2) return;
+    final current = _target?.page.id ?? _page!.id;
+    final index = pages.indexWhere((page) => page.id == current);
+    _openPage(pages[(index + offset) % pages.length]);
+  }
+
   void _back() {
-    if (_query.isNotEmpty) {
-      widget.catalog.search('');
-      setState(() {
-        _query = '';
-        _searchController.clear();
-      });
+    if (_query.isNotEmpty || _searchOpen) {
+      _dismissSearch();
       return;
     }
     if (_history.isEmpty) return;
@@ -223,6 +324,7 @@ class _SettingsShellState extends State<SettingsShell> {
     setState(() {
       _target = null;
       _category = location.category;
+      _reveal = null;
       _page = location.page == null
           ? null
           : widget.catalog.page(location.page!);
@@ -232,24 +334,35 @@ class _SettingsShellState extends State<SettingsShell> {
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
+      const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+          _focusSearch,
       const SingleActivator(LogicalKeyboardKey.keyF, control: true):
           _focusSearch,
       const SingleActivator(LogicalKeyboardKey.keyE, control: true):
           _focusSearch,
       const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): _back,
+      const SingleActivator(LogicalKeyboardKey.pageDown, control: true): () =>
+          _cyclePage(1),
+      const SingleActivator(LogicalKeyboardKey.pageUp, control: true): () =>
+          _cyclePage(-1),
       const SingleActivator(LogicalKeyboardKey.escape): () {
-        _searchFocus.unfocus();
-        if (_query.isNotEmpty) _back();
+        if (_query.isNotEmpty || _searchOpen || _searchFocus.hasFocus) {
+          _dismissSearch();
+        }
       },
     },
-    child: RemyaSettingsLayout(
-      top: widget.topStatus,
-      bottom: widget.status,
-      loading: _loading,
-      sidebar: _sidebar,
-      content: KeyedSubtree(
-        key: const ValueKey('settings-main-content'),
-        child: _body(),
+    child: Focus(
+      autofocus: true,
+      skipTraversal: true,
+      focusNode: _shellFocus,
+      child: RemyaSettingsLayout(
+        bottom: widget.status,
+        loading: _loading,
+        sidebar: _sidebar,
+        content: _SearchableContent(
+          search: _searchOpen || _query.isNotEmpty ? _search() : null,
+          child: SettingRevealScope(reveal: _reveal, child: _body()),
+        ),
       ),
     ),
   );
@@ -264,21 +377,20 @@ class _SettingsShellState extends State<SettingsShell> {
               _category == 'remya-apps' && catalog.loadingApps;
   }
 
-  Widget _search() => RemyaSearchField(
-    key: const ValueKey('settings-search'),
+  Widget _search() => _SearchField(
     controller: _searchController,
-    focusNode: _searchFocus,
-    onChanged: (value) {
-      if (value.isEmpty) widget.catalog.search('');
-      setState(() => _query = value);
-    },
+    focus: _searchFocus,
+    onChange: _changeSearch,
+    onStep: _stepSearch,
+    onActivate: _activateSearch,
   );
 
   Widget _sidebar(bool compact) => RemyaSidebar(
     compact: compact,
     search: compact
         ? IconButton(
-            tooltip: 'Find a setting',
+            focusNode: _compactSearchButton,
+            tooltip: 'Find a setting (Ctrl+K)',
             onPressed: _focusSearch,
             icon: const Icon(Icons.search_rounded),
           )
@@ -341,24 +453,13 @@ class _SettingsShellState extends State<SettingsShell> {
         : widget.catalog.inCategory(_category);
     return RemyaPageHeader(
       title: title,
-      top:
-          MediaQuery.sizeOf(context).width < remyaCompactSidebarWidth &&
-              (_searchOpen || _query.isNotEmpty)
-          ? _search()
-          : null,
+      onBack: _history.isNotEmpty || _query.isNotEmpty ? _back : null,
       tabs: _page != null && _query.isEmpty && pages.length > 1
-          ? RemyaPageTabs(
-              key: ValueKey('page-buttons-${category!.id}'),
-              tabs: [
-                for (final page in pages)
-                  (
-                    id: page.id,
-                    title: page.title,
-                    icon: pageIcon(page, category),
-                  ),
-              ],
-              selected: _page!.id,
-              onSelected: (id) => _openPage(widget.catalog.page(id)),
+          ? CategoryPagePicker(
+              category: category!,
+              pages: pages,
+              selected: _page!,
+              onSelected: _openPage,
             )
           : null,
     );
@@ -374,76 +475,12 @@ class _SettingsShellState extends State<SettingsShell> {
     }
     final Widget content;
     if (_query.trim().isNotEmpty) {
-      final catalog = widget.catalog;
-      final results = catalog.search(_query);
-      final appResults = catalog.appResults;
-      final count = results.length + appResults.length;
-      content = Column(
-        crossAxisAlignment: .stretch,
-        children: [
-          Text('$count pages match "${_query.trim()}"'),
-          const SizedBox(height: 16),
-          if (catalog.searchError case final error?)
-            SettingsErrorCard(
-              message: "Search failed in Remy'a Core: $error",
-              onRetry: catalog.searching ? null : catalog.retrySearch,
-            )
-          else if (count == 0 && !catalog.searching)
-            const SettingsSurface(
-              child: Column(
-                children: [
-                  Icon(Icons.search_off_rounded, size: 40),
-                  SizedBox(height: 12),
-                  Text('No settings found'),
-                  SizedBox(height: 8),
-                  Text('Try display, mouse, privacy, or a setting name.'),
-                ],
-              ),
-            ),
-          if (results.isNotEmpty)
-            SettingsSurface(
-              padding: .zero,
-              child: Column(
-                children: [
-                  for (final page in results)
-                    PageLink(
-                      page: page,
-                      icon: categoryIcon(
-                        widget.catalog.category(page.category).icon,
-                      ),
-                      subtitle:
-                          '${widget.catalog.category(page.category).title}\n${page.description}',
-                      onTap: () => _openPage(page),
-                    ),
-                ],
-              ),
-            ),
-          if (appResults.isNotEmpty) ...[
-            if (results.isNotEmpty) const SizedBox(height: 12),
-            SettingsSurface(
-              padding: .zero,
-              child: Column(
-                children: [
-                  for (final result in appResults)
-                    _AppSearchResult(
-                      result: result,
-                      appTitle: catalog.appTitle(result.app),
-                      icon: catalog.apps
-                          ?.where((app) => app.id == result.app)
-                          .firstOrNull
-                          ?.icon,
-                      onTap: () => openRemyaApp(
-                        context,
-                        catalog,
-                        result.app,
-                        result.page,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ],
+      content = _SearchResults(
+        query: _query,
+        catalog: widget.catalog,
+        selected: _selected,
+        selectedKey: _selectedResult,
+        onOpen: _openResult,
       );
     } else if (const {
           'sound-volume',
@@ -493,16 +530,14 @@ class _SettingsShellState extends State<SettingsShell> {
     } else if (_page?.id == 'installed' &&
         ApplicationsScope.maybeOf(context) != null) {
       final controller = ApplicationsScope.maybeOf(context)!;
-      content = InstalledAppsPage(
-        controller: controller,
-        formatDate: controller.formatDate,
-      );
+      content = InstalledAppsPage(controller: controller);
     } else if (_page?.id == 'fonts' && FontsScope.maybeOf(context) != null) {
       content = FontsPage(
         page: _page!,
         controller: FontsScope.maybeOf(context)!,
         catalog: widget.catalog,
         client: widget.client,
+        onAppFonts: () => _openPage(widget.catalog.page('themes')),
       );
     } else if (const {
           'time-more',
@@ -512,6 +547,8 @@ class _SettingsShellState extends State<SettingsShell> {
         ApplicationsScope.maybeOf(context) != null) {
       final controller = ApplicationsScope.maybeOf(context)!;
       content = ExternalToolsPage(
+        key: ValueKey(_page!.id),
+        page: _page!,
         read: () =>
             controller.readExternalTools(_page!.id.split('-more').first),
         open: controller.openExternalTool,
@@ -521,6 +558,10 @@ class _SettingsShellState extends State<SettingsShell> {
       content = AppImagesPage(
         controller: ApplicationsScope.maybeOf(context)!.appImages!,
       );
+    } else if (_page?.id == 'backup' && widget.client != null) {
+      content = BackupPage(client: widget.client!);
+    } else if (_page?.id == 'search-index' && widget.client != null) {
+      content = SearchIndexPage(client: widget.client!);
     } else if (_page?.id == 'airplane' && widget.client != null) {
       content = AirplanePage(client: widget.client!);
     } else if (_page?.id == 'proxy' && widget.client != null) {
@@ -531,10 +572,11 @@ class _SettingsShellState extends State<SettingsShell> {
     } else if (_networkPage(_page) case final page?) {
       content = page;
     } else if (_page?.id == 'your-info' && widget.account != null) {
-      content = AccountInformationPage(
-        page: _page!,
-        controller: widget.account!,
-      );
+      content = AccountInformationPage(controller: widget.account!);
+    } else if (_page?.id == 'passkeys' && widget.client != null) {
+      content = PasskeysPage(client: widget.client!);
+    } else if (_page?.id == 'kiosk' && widget.client != null) {
+      content = KioskPage(client: widget.client!);
     } else if (_page?.id == 'startup' &&
         StartupScope.maybeOf(context) != null) {
       content = StartupPage(
@@ -561,7 +603,6 @@ class _SettingsShellState extends State<SettingsShell> {
       content = SettingsHome(catalog: widget.catalog, onCategory: _navigate);
     } else if (_category == 'about') {
       content = AboutPage(
-        catalog: widget.catalog,
         onLicenses: () => _navigate('licenses'),
         version: _appVersion ??= remyaAppVersion(),
       );
@@ -569,9 +610,7 @@ class _SettingsShellState extends State<SettingsShell> {
       content = const SizedBox.shrink();
     }
     return RemyaContentFrame(
-      key: ValueKey(
-        'content-$_category-${_page?.id}-${_query.trim().isNotEmpty}',
-      ),
+      key: ValueKey('content-$_category-${_page?.id}-${_query.isNotEmpty}'),
       header: _header(),
       child: Column(
         crossAxisAlignment: .stretch,
@@ -581,7 +620,7 @@ class _SettingsShellState extends State<SettingsShell> {
               message: "Lost contact with Remy'a Core: $error",
               onRetry: widget.catalog.reload,
             ),
-          if (_query.isEmpty) ?_pageStatus(),
+          if (_query.isEmpty || _target != null) ?_pageStatus(),
           content,
         ],
       ),
@@ -604,7 +643,7 @@ class _SettingsShellState extends State<SettingsShell> {
           : 'Could not open $title: $error',
       onRetry: target == null
           ? () => catalog.openPage(id)
-          : () => _navigate(target.category, target.page),
+          : () => _navigate(target.category, target.page, target.control),
     );
   }
 
@@ -701,6 +740,13 @@ class _SettingsShellState extends State<SettingsShell> {
         client: client,
         onPage: _openPage,
       ),
+      'accessibility-interaction' => InteractionPage(
+        key: key,
+        catalog: catalog,
+        page: page,
+        client: client,
+        onPage: _openPage,
+      ),
       'accessibility-vision' => TextSizePage(
         key: key,
         catalog: catalog,
@@ -734,57 +780,5 @@ class _SettingsShellState extends State<SettingsShell> {
       'hotspot' => HotspotPage(controller: controller),
       _ => null,
     };
-  }
-}
-
-class _AppSearchResult extends StatelessWidget {
-  const _AppSearchResult({
-    required this.result,
-    required this.appTitle,
-    required this.icon,
-    required this.onTap,
-  });
-  final AppSearchResult result;
-  final String appTitle;
-  final String? icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Semantics(
-      button: true,
-      hint: 'Opens in the $appTitle settings window',
-      child: InkWell(
-        key: ValueKey(
-          'app-result-${result.app}-${result.page}-${result.title}',
-        ),
-        onTap: onTap,
-        child: Padding(
-          padding: const .symmetric(horizontal: 20, vertical: 16),
-          child: Row(
-            children: [
-              ApplicationIcon(icon: icon, size: 24),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(result.title, style: text.bodyLarge),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$appTitle\nOpens in the $appTitle settings window',
-                      style: text.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Icon(Icons.open_in_new_rounded, size: 20),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

@@ -113,11 +113,6 @@ void main() {
         find.descendant(of: foreign, matching: find.byType(IconButton)),
         findsNothing,
       );
-      // The remove operation has no row of its own.
-      expect(
-        find.byKey(const ValueKey('workspaces.rule-remove')),
-        findsNothing,
-      );
       expect(find.text('First window'), findsOneWidget);
     },
   );

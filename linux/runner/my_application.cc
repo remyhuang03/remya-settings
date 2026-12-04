@@ -7,7 +7,8 @@
 
 struct _MyApplication {
   GtkApplication parent_instance;
-  char** dart_entrypoint_arguments;
+  char* pending_page;
+  gboolean navigation_ready;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -97,6 +98,7 @@ static void my_application_activate(GApplication* application) {
     gtk_window_present(existing);
     return;
   }
+  self->navigation_ready = FALSE;
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
@@ -125,9 +127,6 @@ static void my_application_activate(GApplication* application) {
   }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
-  fl_dart_project_set_dart_entrypoint_arguments(
-      project, self->dart_entrypoint_arguments);
-
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
@@ -154,16 +153,6 @@ static void my_application_activate(GApplication* application) {
           application_icon(call);
         } else if (g_strcmp0(fl_method_call_get_name(call), "themeIcon") == 0) {
           theme_icon(call);
-        } else if (g_strcmp0(fl_method_call_get_name(call), "initialPage") == 0) {
-          auto* self = MY_APPLICATION(data);
-          const char* page = "home";
-          if (self->dart_entrypoint_arguments != nullptr) {
-            for (char** arg = self->dart_entrypoint_arguments; *arg != nullptr; ++arg) {
-              if (!g_str_has_prefix(*arg, "--")) { page = *arg; break; }
-            }
-          }
-          g_autoptr(FlValue) value = fl_value_new_string(page);
-          fl_method_call_respond_success(call, value, nullptr);
         } else if (g_strcmp0(fl_method_call_get_name(call), "show") == 0) {
           my_application_activate(G_APPLICATION(data));
           fl_method_call_respond_success(call, nullptr, nullptr);
@@ -185,19 +174,53 @@ static void my_application_activate(GApplication* application) {
       }),
       paths_channel, G_CONNECT_DEFAULT);
 
+  g_autoptr(FlMethodChannel) navigation_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "top.remya.navigation", FL_METHOD_CODEC(paths_codec));
+  fl_method_channel_set_method_call_handler(
+      navigation_channel,
+      [](FlMethodChannel*, FlMethodCall* call, gpointer data) {
+        if (g_strcmp0(fl_method_call_get_name(call), "initialPage") != 0) {
+          fl_method_call_respond_not_implemented(call, nullptr);
+          return;
+        }
+        auto* self = MY_APPLICATION(data);
+        g_autofree char* page = g_steal_pointer(&self->pending_page);
+        g_autoptr(FlValue) value = fl_value_new_string(page == nullptr ? "home" : page);
+        self->navigation_ready = TRUE;
+        fl_method_call_respond_success(call, value, nullptr);
+      },
+      self, nullptr);
+  g_object_set_data_full(G_OBJECT(window), "remya-navigation-channel",
+                         g_object_ref(navigation_channel), g_object_unref);
+
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
+}
+
+static void open_page(GSimpleAction*, GVariant* parameter, gpointer data) {
+  auto* self = MY_APPLICATION(data);
+  const char* page = g_variant_get_string(parameter, nullptr);
+  GList* windows = gtk_application_get_windows(GTK_APPLICATION(self));
+  if (self->navigation_ready && windows != nullptr) {
+    auto* channel = FL_METHOD_CHANNEL(g_object_get_data(
+        G_OBJECT(windows->data), "remya-navigation-channel"));
+    g_autoptr(FlValue) value = fl_value_new_string(page);
+    fl_method_channel_invoke_method(channel, "openPage", value,
+                                    nullptr, nullptr, nullptr);
+  } else {
+    // Keep the latest request until Flutter has registered its method handler.
+    g_free(self->pending_page);
+    self->pending_page = g_strdup(page);
+  }
+  g_application_activate(G_APPLICATION(self));
 }
 
 // Implements GApplication::local_command_line.
 static gboolean my_application_local_command_line(GApplication* application,
                                                   gchar*** arguments,
                                                   int* exit_status) {
-  MyApplication* self = MY_APPLICATION(application);
-  // Strip out the first argument as it is the binary name.
-  self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
-
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {
     g_warning("Failed to register: %s", error->message);
@@ -205,12 +228,15 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  if (!g_application_get_is_remote(application)) {
-
-    g_application_activate(application);
-  } else {
-    g_application_activate(application);
+  for (char** arg = *arguments + 1; *arg != nullptr; ++arg) {
+    if (!g_str_has_prefix(*arg, "--") && g_utf8_validate(*arg, -1, nullptr)) {
+      g_action_group_activate_action(G_ACTION_GROUP(application), "open-page",
+                                     g_variant_new_string(*arg));
+      *exit_status = 0;
+      return TRUE;
+    }
   }
+  g_application_activate(application);
   *exit_status = 0;
 
   return TRUE;
@@ -237,7 +263,7 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
-  g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_pointer(&self->pending_page, g_free);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -254,7 +280,8 @@ static void my_application_init(MyApplication* self) {
   const GActionEntry actions[] = {{"close", [](GSimpleAction*, GVariant*, gpointer data) {
     GList* windows = gtk_application_get_windows(GTK_APPLICATION(data));
     if (windows != nullptr) gtk_window_close(GTK_WINDOW(windows->data));
-  }, nullptr, nullptr, nullptr, {0}}};
+  }, nullptr, nullptr, nullptr, {0}},
+    {"open-page", open_page, "s", nullptr, nullptr, {0}}};
   g_action_map_add_action_entries(G_ACTION_MAP(self), actions, G_N_ELEMENTS(actions), self);
 }
 

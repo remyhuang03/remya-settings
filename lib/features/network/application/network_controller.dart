@@ -10,13 +10,11 @@ class NetworkController extends ChangeNotifier {
     required this.read,
     required this.write,
     required this.resolve,
-    required this.formatDate,
     required this.readTraffic,
   });
   final Future<Map<String, dynamic>> Function() read;
   final Future<Map<String, dynamic>> Function(String, String) write;
   final Future<Map<String, dynamic>> Function(String) resolve;
-  final Future<String> Function(String) formatDate;
   final Future<Map<String, dynamic>> Function() readTraffic;
   Map<String, dynamic> value = {};
   String? errorMessage;

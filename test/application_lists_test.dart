@@ -55,7 +55,7 @@ void main() {
           return {};
         },
         setSource: (_, _, _) async => {},
-        formatDate: (value) async => value,
+        setReleaseFilter: (_, _, _) async => {},
       );
       addTearDown(controller.dispose);
       await tester.pumpWidget(
@@ -118,4 +118,96 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('release rules are saved and the GitHub limit is one notice', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final filters = <(bool?, String?)>[];
+    final writes = <String>[];
+    var invalid = false;
+    final controller = AppImagesController(
+      read: () async => {
+        'apps': [
+          {
+            'id': 'A.AppImage',
+            'name': 'A',
+            'path': '/h/A.AppImage',
+            'size': 1024,
+            'version': '1.2',
+            'integrated': true,
+            'source': 'https://github.com/o/r',
+            'source_origin': 'custom',
+            'updates': true,
+            'filterable': true,
+            'prereleases': false,
+            'version_pattern': null,
+            'checked': true,
+            'available': {'version': '1.3', 'size': 2048},
+          },
+        ],
+        'installing': <String>[],
+        'directory': '/h',
+        'auto_check': true,
+        'auto_update': false,
+        'github_cli': false,
+        'github_cli_available': true,
+        'github_limited_until': 4000000000,
+        'last_check': 0,
+        'error': null,
+      },
+      write: (id, value) async {
+        writes.add('$id=$value');
+        return {};
+      },
+      setSource: (_, _, _) async => {},
+      setReleaseFilter: (_, prereleases, pattern) async {
+        if (invalid) {
+          throw StateError(
+            'InvalidArgument:Invalid version pattern: unclosed group',
+          );
+        }
+        filters.add((prereleases, pattern));
+        return {};
+      },
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AppImagesPage(controller: controller),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('GitHub limits requests'), findsOneWidget);
+    expect(find.text('Use GitHub CLI sign-in'), findsOneWidget);
+    expect(find.text('Available updates'), findsOneWidget);
+    expect(find.text('Update from 1.2 to 1.3'), findsOneWidget);
+
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Include'));
+    await tester.pumpAndSettle();
+    expect(filters.single, (true, null));
+    expect(writes, contains('appimages.check=A.AppImage'));
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('appimage-pattern')),
+        matching: find.byType(TextField),
+      ),
+      '(',
+    );
+    invalid = true;
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('unclosed group'), findsOneWidget);
+    expect(controller.errorMessage, isNull);
+    expect(tester.takeException(), isNull);
+  });
 }

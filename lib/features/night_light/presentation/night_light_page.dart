@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 
 import '../../settings/domain/settings_catalog.dart';
-import '../../settings/presentation/settings_widgets.dart';
 import '../application/night_light_controller.dart';
 
 class NightLightPage extends StatefulWidget {
@@ -21,9 +21,8 @@ class NightLightPage extends StatefulWidget {
 }
 
 class _NightLightPageState extends State<NightLightPage> {
-  double? _dragging;
-
   NightLightController get _controller => widget.controller;
+  double? _preview;
 
   @override
   void initState() {
@@ -41,10 +40,6 @@ class _NightLightPageState extends State<NightLightPage> {
       initialTime: parts.length == 2
           ? TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]))
           : TimeOfDay.now(),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
     );
     if (picked == null) return;
     final hour = '${picked.hour}'.padLeft(2, '0');
@@ -59,10 +54,11 @@ class _NightLightPageState extends State<NightLightPage> {
   );
 
   Widget _time(String id, String value, {required bool enabled}) =>
-      OutlinedButton(
+      SettingsButton(
         key: ValueKey('$id-button'),
         onPressed: enabled ? () => _pickTime(id, value) : null,
-        child: Text(value),
+        icon: const Icon(Icons.schedule_rounded),
+        label: RemyaFormats.of(context).clockValue(value),
       );
 
   @override
@@ -70,7 +66,8 @@ class _NightLightPageState extends State<NightLightPage> {
     listenable: _controller,
     builder: (context, _) {
       final enabled = _controller.canChange;
-      final kelvin = _dragging ?? _controller.temperature.toDouble();
+      final kelvin = _controller.temperature.toDouble();
+      final shown = _preview ?? kelvin;
       return Column(
         crossAxisAlignment: .stretch,
         children: [
@@ -105,28 +102,23 @@ class _NightLightPageState extends State<NightLightPage> {
                 const Divider(height: 1, indent: 20, endIndent: 20),
                 _Row(
                   setting: _setting(nightLightTemperatureId),
-                  subtitle: '${kelvin.round()} K',
+                  subtitle: '${shown.round()} K',
                   control: SizedBox(
                     width: 220,
-                    child: Slider(
+                    // Each change restarts hyprsunset, so only the release applies.
+                    child: SettingsSlider(
                       key: const ValueKey('night-light-temperature'),
-                      value: kelvin.clamp(1000, 6500),
+                      value: kelvin,
                       min: 1000,
                       max: 6500,
                       divisions: 55,
-                      label: '${kelvin.round()} K',
+                      label: (value) => '${value.round()} K',
+                      onPreview: (value) => setState(() => _preview = value),
                       onChanged: enabled
-                          ? (next) => setState(() => _dragging = next)
-                          : null,
-                      // Each change restarts hyprsunset, so only the release applies.
-                      onChangeEnd: enabled
-                          ? (next) {
-                              setState(() => _dragging = null);
-                              _controller.set(
-                                nightLightTemperatureId,
-                                '${next.round()}',
-                              );
-                            }
+                          ? (next) => _controller.set(
+                              nightLightTemperatureId,
+                              '${next.round()}',
+                            )
                           : null,
                     ),
                   ),
@@ -147,8 +139,6 @@ class _NightLightPageState extends State<NightLightPage> {
                     enabled: enabled,
                   ),
                 ),
-                const Divider(height: 1, indent: 20, endIndent: 20),
-                SettingControlTile(_setting(nightLightTimingId)),
                 if (_controller.hasSchedule) ...[
                   const Divider(height: 1, indent: 20, endIndent: 20),
                   _Row(

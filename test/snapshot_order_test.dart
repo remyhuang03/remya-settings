@@ -74,7 +74,6 @@ void main() {
       },
       write: (_, _) async => old,
       resolve: (_) async => old,
-      formatDate: (value) async => value,
       readTraffic: () async => {},
     );
     addTearDown(controller.dispose);

@@ -190,18 +190,9 @@ class _PowerPageState extends State<PowerPage> {
         _dragging,
         (_, _) {},
       ).build(setting, subtitle: setting.reason),
-      'power.lock-before-sleep' => _toggle(
+      'power.5e3af39c' || 'power.8b4c8522' => _choice(
         setting,
-        timeouts['lock_before_sleep'] == true,
-        description: setting.reason,
-      ),
-      'power.5e3af39c' || 'power.8b4c8522' || 'power.lock-after' => _choice(
-        setting,
-        timeouts[switch (setting.id) {
-          'power.5e3af39c' => 'screen',
-          'power.lock-after' => 'lock',
-          _ => 'sleep',
-        }],
+        timeouts[setting.id == 'power.5e3af39c' ? 'screen' : 'sleep'],
         {
           0: 'Never',
           60: '1 minute',
@@ -273,20 +264,14 @@ class _PowerPageState extends State<PowerPage> {
     'battery-saver.power-source' => _turnOnAt > 0,
     energySaverOffThresholdId => _turnOnAt > 0 && _turnOnAt < 100,
     'battery-saver.07945503' => _system['has_backlight'] == true,
-    // `loginctl lock-session` does nothing until hypridle has a lock_cmd.
-    'power.lock-after' || 'power.lock-before-sleep' => _canLock,
     'power.wake-key' || 'power.wake-pointer' => _desktop?.isLoaded == true,
     _ => true,
   };
 
-  bool get _canLock => _system['can_lock'] == true;
-
   Widget _timeline(Map timeouts) {
     final timeline = IdleTimeline(
       screen: timeouts['screen'] as int? ?? 0,
-      lock: _canLock ? timeouts['lock'] as int? ?? 0 : 0,
       sleep: timeouts['sleep'] as int? ?? 0,
-      lockBeforeSleep: _canLock && timeouts['lock_before_sleep'] == true,
     );
     final text = Theme.of(context).textTheme;
     return Padding(
@@ -297,12 +282,6 @@ class _PowerPageState extends State<PowerPage> {
           children: [
             timeline,
             Text(timeline.caption, textAlign: .center, style: text.bodyMedium),
-            if (!_canLock)
-              Text(
-                'Locking options appear once hypridle.conf sets lock_cmd in its general section.',
-                textAlign: .center,
-                style: text.bodySmall,
-              ),
           ],
         ),
       ),
@@ -389,9 +368,7 @@ class _PowerConflict extends StatelessWidget {
     final timeouts = values['timeouts'] as Map? ?? {};
     return 'Power mode: ${values['profile'] ?? 'Unknown'}\n'
         'Turn off screen: ${_duration(timeouts['screen'])}\n'
-        'Lock screen: ${_duration(timeouts['lock'])}\n'
-        'Sleep: ${_duration(timeouts['sleep'])}\n'
-        'Lock before sleep: ${timeouts['lock_before_sleep'] == true ? 'On' : 'Off'}';
+        'Sleep: ${_duration(timeouts['sleep'])}';
   }
 
   @override
@@ -437,17 +414,17 @@ class _PowerConflict extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                TextButton(
+                SettingsButton(
                   onPressed: onResolve == null
                       ? null
                       : () => onResolve!('system'),
-                  child: const Text('Use system configuration'),
+                  label: 'Use system configuration',
                 ),
-                FilledButton.tonal(
+                SettingsButton(
                   onPressed: onResolve == null
                       ? null
                       : () => onResolve!('settings'),
-                  child: const Text('Apply Settings configuration'),
+                  label: 'Apply Settings configuration',
                 ),
               ],
             ),

@@ -11,6 +11,7 @@ import 'features/system_information/application/hostname_controller.dart';
 
 import 'package:remya_client/settings_contract.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -82,12 +83,14 @@ class _RemyaSettingsAppState extends State<RemyaSettingsApp> {
   late var _catalog = SettingsCatalog.load(client: _client);
   late final _appearance =
       widget.appearance ?? (AppearanceController(_client)..start());
+  late final _formats = RemyaFormatsController(client: _client)..start();
 
   @override
   void dispose() {
     _catalog.then((catalog) => catalog.dispose(), onError: (Object _) {});
     widget.scheduler?.dispose();
     _appearance.dispose();
+    _formats.dispose();
     if (widget.client == null) _client.close();
     widget.account?.dispose();
     widget.dateTime?.dispose();
@@ -120,17 +123,20 @@ class _RemyaSettingsAppState extends State<RemyaSettingsApp> {
         theme: _appearance.theme.theme(.light),
         darkTheme: _appearance.theme.theme(.dark),
         themeMode: _appearance.theme.mode,
-        builder: (context, child) => Overlay.wrap(
-          child: Column(
-            children: [
-              RemyaTitleBar(
-                icon: Image.asset('assets/icons/app_icon.png'),
-                title: "Remy'a Settings",
-                dragArea: (child) => DragToMoveArea(child: child),
-                onClose: windowManager.close,
-              ),
-              Expanded(child: child!),
-            ],
+        builder: (context, child) => RemyaFormatsScope(
+          controller: _formats,
+          child: Overlay.wrap(
+            child: Column(
+              children: [
+                RemyaTitleBar(
+                  icon: Image.asset('assets/icons/app_icon.png'),
+                  title: "Remy'a Settings",
+                  dragArea: (child) => DragToMoveArea(child: child),
+                  onClose: windowManager.close,
+                ),
+                Expanded(child: child!),
+              ],
+            ),
           ),
         ),
         home: FutureBuilder<SettingsCatalog>(
@@ -160,13 +166,8 @@ class _RemyaSettingsAppState extends State<RemyaSettingsApp> {
               navigation: widget.navigation,
               scheduler: widget.scheduler,
               systemInformation: widget.systemInformation,
-              topStatus: widget.hostname == null
-                  ? null
-                  : HostnameStatus(
-                      controller: widget.hostname!,
-                      navigatorKey: _navigatorKey,
-                    ),
               status: SettingsStatus(
+                hostname: widget.hostname,
                 navigatorKey: _navigatorKey,
                 appearance: _appearance,
                 dateTime: widget.dateTime,

@@ -81,12 +81,11 @@ Future<void> main() async {
     read: client.readAppImages,
     write: (id, value) => client.call('Set', [id, value]),
     setSource: client.setAppImageSource,
-    formatDate: client.formatCalendarDate,
+    setReleaseFilter: client.setAppImageReleaseFilter,
   );
   final applications = ApplicationsController(
     read: client.readInstalledApplications,
     remove: client.uninstallApplication,
-    formatDate: client.formatCalendarDate,
     readExternalTools: client.readExternalTools,
     openExternalTool: client.openExternalTool,
     appImages: appImages,
@@ -99,7 +98,6 @@ Future<void> main() async {
     read: client.readNetwork,
     write: (id, value) => client.call('Set', [id, value]),
     resolve: client.resolveNetwork,
-    formatDate: client.formatCalendarDate,
     readTraffic: client.readNetworkTraffic,
   );
   final account = RemyaAccountController.service(client: client);
@@ -117,9 +115,18 @@ Future<void> main() async {
     readStorage: client.readStorage,
     readCleanup: client.readCleanup,
     write: (id, value) => client.call('Set', [id, value]),
-    formatDate: client.formatCalendarDate,
   );
   final navigation = ValueNotifier<String?>(null);
+  void openPage(String page) {
+    if (navigation.value == page) navigation.value = null;
+    navigation.value = page;
+  }
+
+  const navigationChannel = MethodChannel('top.remya.navigation');
+  navigationChannel.setMethodCallHandler((call) async {
+    if (call.method != 'openPage') throw MissingPluginException();
+    openPage(call.arguments as String);
+  });
   final scheduler = SettingsScheduler([
     appearance.reload,
     dateTime.reload,
@@ -163,7 +170,7 @@ Future<void> main() async {
   client.changes.listen((change) {
     switch (change.topic) {
       case 'navigation':
-        navigation.value = change.value['page'] as String;
+        openPage(change.value['page'] as String);
         const MethodChannel('top.remya.paths').invokeMethod<void>('show');
       case 'appearance':
         appearance.apply(change.value);
@@ -203,13 +210,12 @@ Future<void> main() async {
       case 'night-light':
         nightLight.apply(change.value);
     }
-  }); // The native runner forwards the initial page separately from VM arguments.
+  });
   client.serviceAvailableChanges.listen((available) {
     if (available) updates.reconnect();
   }, onError: (Object error) => debugPrint('Core availability: $error'));
-  final page = await const MethodChannel('top.remya.paths')
-      .invokeMethod<String>('initialPage');
-  navigation.value = page ?? 'home';
+  final page = await navigationChannel.invokeMethod<String>('initialPage');
+  navigation.value ??= page ?? 'home';
   await Future.wait([
     scheduler.refresh(),
     defaultApps.reload(),

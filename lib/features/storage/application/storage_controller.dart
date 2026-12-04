@@ -9,12 +9,10 @@ class StorageController extends ChangeNotifier {
     required this.readStorage,
     required this.readCleanup,
     required this.write,
-    required this.formatDate,
   });
   final Future<Map<String, dynamic>> Function() readStorage;
   final Future<Map<String, dynamic>> Function() readCleanup;
   final Future<Map<String, dynamic>> Function(String, String) write;
-  final Future<String> Function(String) formatDate;
   Map<String, dynamic> storage = {}, cleanup = {};
   String? errorMessage;
   bool _changing = false, _disposed = false;

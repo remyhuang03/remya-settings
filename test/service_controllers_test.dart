@@ -95,13 +95,13 @@ void main() {
             return {};
           },
           setSource: (_, _, _) async => throw StateError('bad source'),
-          formatDate: (v) async => v,
+          setReleaseFilter: (_, _, _) async => {},
         );
         addTearDown(controller.dispose);
         controller.apply(
           state(job: {'status': 'downloading', 'bytes': 5, 'total': 10}),
         );
-        expect(controller.checking, isTrue);
+        expect(controller.busy, isTrue);
         expect(controller.apps.single.job!['bytes'], 5);
         controller.apply(state(available: {'version': '2', 'size': 3}));
         expect(controller.updatable.single.id, 'A.AppImage');
@@ -157,7 +157,6 @@ void main() {
           'warnings': [],
         },
         remove: (_, _) async => throw StateError('package is required'),
-        formatDate: (v) async => v,
       );
       addTearDown(installed.dispose);
       await installed.uninstall(
@@ -348,7 +347,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final zone = find.byKey(const ValueKey('timezone-combobox'));
+    final zone = find.descendant(
+      of: find.byKey(const ValueKey('timezone-combobox')),
+      matching: find.byType(FilledButton),
+    );
     final zoneState = tester.state(zone);
     await tester.tap(zone);
     await tester.pumpAndSettle();
@@ -512,6 +514,9 @@ class _Client extends SettingsClient {
     List<String> arguments = const [],
   ]) async {
     if (failure case final error?) throw error;
+    if (arguments.singleOrNull == 'typography') {
+      return const TypographyConfig().toMap();
+    }
     return current;
   }
 

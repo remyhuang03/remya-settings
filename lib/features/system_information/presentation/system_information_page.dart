@@ -1,6 +1,7 @@
 import '../application/hostname_controller.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 
@@ -157,9 +158,7 @@ class _DeviceCard extends StatelessWidget {
                   children: [
                     Flexible(
                       child: SelectableText(
-                        loading
-                            ? 'Reading…'
-                            : field?['value'] as String? ?? 'Unavailable',
+                        loading ? 'Reading…' : _value(context, field),
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),
@@ -243,7 +242,7 @@ class _InformationRow extends StatelessWidget {
       crossAxisAlignment: .start,
       children: [
         SelectableText(
-          loading ? 'Reading…' : field?['value'] as String? ?? 'Unavailable',
+          loading ? 'Reading…' : _value(context, field),
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         if (!loading && field?['error'] != null)
@@ -363,4 +362,14 @@ class _RenameDialogState extends State<_RenameDialog> {
       ),
     ),
   );
+}
+
+/// Core reports dates as ISO; show them in the shared date format.
+String _value(BuildContext context, Map? field) {
+  final value = field?['value'] as String?;
+  if (value == null) return 'Unavailable';
+  final date = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)
+      ? DateTime.tryParse(value)
+      : null;
+  return date == null ? value : RemyaFormats.of(context).shortDate(date);
 }

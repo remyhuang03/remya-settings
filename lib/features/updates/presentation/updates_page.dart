@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:remya_ui/remya_ui.dart';
 import 'package:remya_ui/settings_ui.dart';
 import 'package:remya_client/settings_contract.dart';
 
@@ -70,12 +71,13 @@ class _UpdatesPageState extends State<UpdatesPage> {
                     runSpacing: 12,
                     children: [
                       if (controller.canInstall) ...[
-                        OutlinedButton.icon(
+                        SettingsButton(
                           onPressed: idle && controller.canCheck ? check : null,
                           icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Check for updates'),
+                          label: 'Check for updates',
                         ),
-                        FilledButton.icon(
+                        SettingsButton(
+                          variant: .filled,
                           onPressed: idle
                               ? () => controller.set(
                                   updatesUpgradeSettingId,
@@ -83,13 +85,14 @@ class _UpdatesPageState extends State<UpdatesPage> {
                                 )
                               : null,
                           icon: const Icon(Icons.downloading_rounded),
-                          label: const Text('Update now'),
+                          label: 'Update now',
                         ),
                       ] else
-                        FilledButton.icon(
+                        SettingsButton(
+                          variant: .filled,
                           onPressed: idle && controller.canCheck ? check : null,
                           icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Check for updates'),
+                          label: 'Check for updates',
                         ),
                     ],
                   ),
@@ -171,7 +174,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
                   child: Text(
                     output[index],
                     style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(fontFamily: 'monospace'),
+                        ?.merge(RemyaFonts.of(context).monospace),
                   ),
                 ),
               ),
@@ -209,7 +212,7 @@ class _Unavailable extends StatelessWidget {
                   const SizedBox(height: 8),
                   SelectableText(
                     value['install_command'] as String? ?? '',
-                    style: const TextStyle(fontFamily: 'monospace'),
+                    style: RemyaFonts.of(context).monospace,
                   ),
                 ],
               ],

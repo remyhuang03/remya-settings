@@ -13,11 +13,11 @@ import '../../background/presentation/background_page.dart';
 import '../../date_time/application/date_time_controller.dart';
 import '../../date_time/presentation/date_time_settings.dart';
 import '../../display/application/display_controller.dart';
-import '../../display/presentation/display_settings.dart';
+import '../../display/presentation/display_arrangement.dart';
 import '../domain/settings_catalog.dart';
-import 'settings_preview.dart';
 import 'settings_category_group.dart';
 import 'settings_widgets.dart';
+import 'setting_reveal.dart';
 
 class SettingsHome extends StatelessWidget {
   const SettingsHome({
@@ -165,10 +165,10 @@ class SettingsDetail extends StatelessWidget {
         );
       }
     }
-    return _preview(context);
+    return _sections(context);
   }
 
-  Widget _preview(BuildContext context) => Column(
+  Widget _sections(BuildContext context) => Column(
     crossAxisAlignment: .stretch,
     children: [
       if (page.id == 'date-time') const CurrentDateTime(),
@@ -182,14 +182,12 @@ class SettingsDetail extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 12),
-      Text(page.reason, style: Theme.of(context).textTheme.bodySmall),
+      if (page.availability != .available)
+        Text(page.reason, style: Theme.of(context).textTheme.bodySmall),
       ...leading,
-      if (page.preview != 'none') ...[
+      if (page.id == 'display' && DisplayScope.maybeOf(context) != null) ...[
         const SizedBox(height: 24),
-        if (page.id == 'display' && DisplayScope.maybeOf(context) != null)
-          DisplayArrangement(controller: DisplayScope.maybeOf(context)!)
-        else
-          SettingsPreview(page.preview),
+        DisplayArrangement(controller: DisplayScope.maybeOf(context)!),
       ],
       for (final section in page.sections)
         SettingsSectionCard(
@@ -208,22 +206,7 @@ class SettingsDetail extends StatelessWidget {
                           : null,
                     ),
         ),
-      if (page.children.isNotEmpty) ...[
-        const SettingsSectionTitle('Related settings'),
-        SettingsSurface(
-          padding: .zero,
-          child: Column(
-            children: [
-              for (final id in page.children)
-                PageLink(
-                  page: catalog.page(id),
-                  icon: categoryIcon(catalog.category(page.category).icon),
-                  onTap: () => onPage(catalog.page(id)),
-                ),
-            ],
-          ),
-        ),
-      ],
+      SettingsRelatedPages(catalog: catalog, page: page, onPage: onPage),
     ],
   );
 }
@@ -258,18 +241,33 @@ class SettingsSectionCard extends StatelessWidget {
           },
         )
         .toList();
+    final reveal = SettingRevealScope.of(context);
+    final target =
+        reveal != null && section.controls.any((c) => c.id == reveal.id)
+        ? reveal
+        : null;
+    final hasTarget = target != null && visible.any((c) => c.id == target.id);
+    if (!hasTarget) target?.pending = false;
     if (visible.isEmpty) return const SizedBox.shrink();
+    Widget row(SettingSpec setting) {
+      final child =
+          controlBuilder?.call(setting) ??
+          SettingControlTile(
+            setting,
+            onOpenPage: pageRows.contains(setting.id)
+                ? () => onPageRow(setting.id)
+                : null,
+          );
+      return target != null && target.id == setting.id
+          ? RevealedSetting(reveal: target, child: child)
+          : child;
+    }
+
     final controls = Column(
       children: [
         for (var i = 0; i < visible.length; i++) ...[
           if (i != 0) const Divider(height: 1, indent: 20, endIndent: 20),
-          controlBuilder?.call(visible[i]) ??
-              SettingControlTile(
-                visible[i],
-                onOpenPage: pageRows.contains(visible[i].id)
-                    ? () => onPageRow(visible[i].id)
-                    : null,
-              ),
+          row(visible[i]),
         ],
       ],
     );
@@ -278,7 +276,8 @@ class SettingsSectionCard extends StatelessWidget {
       final tileKey = PageStorageKey('advanced-${section.controls.first.id}');
       // Keep expansion and nested scroll positions in separate storage slots.
       return AdvancedSection(
-        storageKey: tileKey,
+        storageKey: target == null ? tileKey : ObjectKey(target),
+        initiallyExpanded: hasTarget && target.pending,
         child: KeyedSubtree(key: bodyKey, child: controls),
       );
     }

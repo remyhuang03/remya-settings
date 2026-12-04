@@ -128,7 +128,6 @@ StorageController controller({
       }
       return id.startsWith('storage.') ? s : c;
     },
-    formatDate: (_) async => '11/14/2023',
   );
 }
 

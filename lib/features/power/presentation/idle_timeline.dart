@@ -11,19 +11,11 @@ String idleDuration(int seconds) {
 
 /// What happens after how long without input, on one shared time axis.
 class IdleTimeline extends StatelessWidget {
-  const IdleTimeline({
-    super.key,
-    required this.screen,
-    required this.lock,
-    required this.sleep,
-    required this.lockBeforeSleep,
-  });
+  const IdleTimeline({super.key, required this.screen, required this.sleep});
 
   /// Seconds; 0 means the step never happens.
   final int screen;
-  final int lock;
   final int sleep;
-  final bool lockBeforeSleep;
 
   List<_Step> get _steps => [
     if (screen > 0)
@@ -33,20 +25,11 @@ class IdleTimeline extends StatelessWidget {
         sentence: 'the screen turns off',
         icon: Icons.monitor_outlined,
       ),
-    if (lock > 0)
-      (
-        seconds: lock,
-        label: 'Lock',
-        sentence: 'the session locks',
-        icon: Icons.lock_outline_rounded,
-      ),
     if (sleep > 0)
       (
         seconds: sleep,
         label: 'Sleep',
-        sentence: lockBeforeSleep
-            ? 'the computer locks and sleeps'
-            : 'the computer sleeps',
+        sentence: 'the computer sleeps',
         icon: Icons.bedtime_outlined,
       ),
   ]..sort((a, b) => a.seconds.compareTo(b.seconds));

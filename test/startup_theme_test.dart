@@ -114,12 +114,11 @@ class _AppearanceService extends SettingsClient {
     return switch (arguments.single) {
       'catalog' => {
         'version': 1,
-        'sources': <Object>[],
-        'coverage': {'supported': 0, 'planned': 0, 'total': 0},
         'pages': <Object>[],
         'categories': <Object>[],
       },
       'accent' => {'source': 'custom', 'color': '#123456'},
+      'typography' => const TypographyConfig().toMap(),
       'theme' => theme.future,
       'appearance' => system,
       _ => throw StateError('Unexpected service call: $method $arguments'),

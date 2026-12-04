@@ -263,6 +263,12 @@ final sliderShapes = <String, SliderShape>{
     step: 1,
     text: (v) => v == 0 ? 'Never' : '${v.round()} s',
   ),
+  'magnifier.zoom-factor': (
+    min: 1,
+    max: 10,
+    step: 0.25,
+    text: (v) => v == 1 ? 'Off' : '${v.toStringAsFixed(2)}×',
+  ),
   'text-size.scale': (
     min: 0.5,
     max: 3,
@@ -303,6 +309,12 @@ String describeValue(SettingSpec setting, Object? value) {
     };
   }
   if (value == null) return 'Unknown';
+  if (setting.id == 'accessibility-keyboard.compositor-repeat-delay') {
+    return '$value ms';
+  }
+  if (setting.id == 'accessibility-keyboard.compositor-repeat-rate') {
+    return value == 0 ? 'Off' : '$value per second';
+  }
   // Keyboard layouts: `[{layout, variant}]`.
   if (value is List && value.every((v) => v is Map)) {
     return value
@@ -378,32 +390,29 @@ class InputRows {
       // A gap with different sides shows them; moving the slider evens them out.
       final sides = value is List ? value : null;
       final numeric = sides == null ? value as num? : sides.first as num?;
-      final current = dragging[setting.id] ?? (numeric ?? shape.min).toDouble();
-      final shown = current.clamp(shape.min, shape.max).toDouble();
+      final saved = (numeric ?? shape.min).toDouble();
+      final current = dragging[setting.id] ?? saved;
       final integer = value is int || sides != null;
       subtitle ??= sides != null && !dragging.containsKey(setting.id)
           ? '${_sides(sides)}. Moving the slider sets every side.'
           : shape.text(current);
       control = SizedBox(
         width: 260,
-        child: Slider(
+        child: SettingsSlider(
           key: ValueKey('${setting.id}-slider'),
-          value: shown,
+          value: saved,
           min: shape.min,
           max: shape.max,
           divisions: ((shape.max - shape.min) / shape.step).round(),
-          label: shape.text(shown),
-          onChanged: enabled ? (next) => onDrag(setting.id, next) : null,
-          onChangeEnd: enabled
-              ? (next) {
-                  onDrag(setting.id, null);
-                  controller.set(
-                    setting.id,
-                    integer
-                        ? next.round()
-                        : double.parse(next.toStringAsFixed(3)),
-                  );
-                }
+          label: shape.text,
+          onPreview: (next) => onDrag(setting.id, next),
+          onChanged: enabled
+              ? (next) => controller.set(
+                  setting.id,
+                  integer
+                      ? next.round()
+                      : double.parse(next.toStringAsFixed(3)),
+                )
               : null,
         ),
       );
@@ -457,8 +466,8 @@ class InputPageFrame extends StatelessWidget {
     required this.catalog,
     required this.page,
     required this.controller,
-    required this.hero,
     required this.controlBuilder,
+    this.hero,
     this.isVisible,
     this.conflictTitle,
     this.footer = const [],
@@ -466,7 +475,7 @@ class InputPageFrame extends StatelessWidget {
   final SettingsCatalog catalog;
   final SettingsPageSpec page;
   final FeatureOptionsController controller;
-  final Widget hero;
+  final Widget? hero;
   final String? conflictTitle;
 
   /// Shown after the sections, such as links to related pages.
@@ -494,7 +503,7 @@ class InputPageFrame extends StatelessWidget {
             controller: controller,
             title: conflictTitle ?? 'Input settings differ from saved Settings',
           ),
-        hero,
+        ?hero,
         for (final section in page.sections)
           SettingsSectionCard(
             section,
@@ -569,13 +578,13 @@ class InputConflictCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                TextButton(
+                SettingsButton(
                   onPressed: busy ? null : () => controller.resolve('system'),
-                  child: const Text('Use system configuration'),
+                  label: 'Use system configuration',
                 ),
-                FilledButton.tonal(
+                SettingsButton(
                   onPressed: busy ? null : () => controller.resolve('settings'),
-                  child: const Text('Apply Settings configuration'),
+                  label: 'Apply Settings configuration',
                 ),
               ],
             ),

@@ -10,7 +10,7 @@ import '../appearance/application/appearance_controller.dart';
 import '../background/application/background_controller.dart';
 import '../date_time/application/date_time_controller.dart';
 import '../display/application/display_controller.dart';
-import '../display/presentation/display_settings.dart';
+import '../display/presentation/display_confirmation.dart';
 import '../night_light/application/night_light_controller.dart';
 
 class SettingsStatus extends StatelessWidget {
@@ -24,6 +24,7 @@ class SettingsStatus extends StatelessWidget {
     this.defaultApps,
     this.network,
     this.sound,
+    this.hostname,
     this.navigatorKey,
   });
   final AppearanceController appearance;
@@ -31,262 +32,283 @@ class SettingsStatus extends StatelessWidget {
   final DefaultAppsController? defaultApps;
   final NetworkController? network;
   final SoundController? sound;
+  final HostnameController? hostname;
   final DateTimeController? dateTime;
   final DisplayController? display;
   final NightLightController? nightLight;
   final GlobalKey<NavigatorState>? navigatorKey;
 
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      appearance,
-      dateTime,
-      display,
-      nightLight,
-      background,
-      defaultApps,
-      network,
-      sound,
-    ]),
-    builder: (context, _) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+  Listenable get _changes => Listenable.merge([
+    appearance,
+    hostname,
+    dateTime,
+    display,
+    nightLight,
+    background,
+    defaultApps,
+    network,
+    sound,
+  ]);
+
+  List<Widget> get _notices => [
+    if (hostname case final controller?) ...[
+      if (controller.hasConflict)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          title:
+              'System: ${controller.staticHostname}\nSettings: ${controller.savedHostname}',
+          area: 'Device name',
+          busy: controller.isBusy,
+          useSystem: controller.useSystemConfiguration,
+          useSettings: controller.applySavedConfiguration,
+        ),
+      if (controller.errorMessage case final message?)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          area: 'Device name',
+          title: message,
+          busy: controller.isBusy,
+          useSystem: controller.retry,
+        ),
+    ],
+    if (appearance.errorMessage case final message?)
+      _ConflictWarning(
+        navigatorKey: navigatorKey,
+        area: 'Appearance',
+        title: message,
+        busy: appearance.isBusy,
+        useSystem: appearance.retry,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: .min,
-          children: [
-            if (appearance.errorMessage case final message?)
-              _ConflictWarning(
-                navigatorKey: navigatorKey,
-                area: 'Appearance',
-                title: message,
-                busy: appearance.isBusy,
-                useSystem: appearance.retry,
-              ),
-            if (appearance.hasConflict)
-              _ConflictWarning(
-                navigatorKey: navigatorKey,
-                area: 'Appearance',
-                title:
-                    'System: ${appearance.systemMode ?? 'Unknown'}\nSaved system mode: ${appearance.savedSystemMode ?? 'Unknown'}',
-                busy: appearance.isBusy,
-                useSystem: appearance.useSystemConfiguration,
-                useSettings: appearance.applySavedConfiguration,
-              ),
-            if (dateTime case final controller?) ...[
-              if (controller.hasConflict)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  title: controller.conflictSummary,
-                  area: 'Date and time',
-                  busy: controller.isBusy,
-                  useSystem: controller.useSystemConfiguration,
-                  useSettings: controller.applySavedConfiguration,
-                ),
-              if (controller.restartSuggested && !controller.restartDeferred)
-                _RestartNotice(controller, navigatorKey),
-              if (controller.errorMessage != null)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  area: 'Date and time',
-                  title: controller.errorMessage!,
-                  busy: controller.isBusy,
-                  useSystem: controller.retry,
-                ),
-            ],
-            if (sound case final controller?) ...[
-              if (controller.errorMessage case final message?)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  area: 'Sound',
-                  title: message,
-                  busy: controller.isBusy,
-                  useSystem: controller.refresh,
-                ),
-            ],
-            if (defaultApps case final controller?) ...[
-              if (controller.hasConflict)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  area: 'Default apps',
-                  title:
-                      'Open Apps > Default apps to inspect each association.',
-                  busy: controller.isBusy,
-                  useSystem: controller.useSystemConfiguration,
-                  useSettings: controller.applySavedConfiguration,
-                ),
-              if (controller.errorMessage case final message?)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  area: 'Default apps',
-                  title: message,
-                  busy: controller.isBusy,
-                  useSystem: controller.reload,
-                ),
-            ],
-            if (nightLight case final controller?) ...[
-              if (controller.hasConflict)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  title: controller.conflictSummary,
-                  area: 'Night light',
-                  busy: controller.isBusy,
-                  useSystem: controller.useSystemConfiguration,
-                  useSettings: controller.applySavedConfiguration,
-                ),
-              if (controller.errorMessage case final message?)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  area: 'Night light',
-                  title: message,
-                  busy: controller.isBusy,
-                  useSystem: controller.reload,
-                ),
-            ],
-            if (network case final controller?) ...[
-              if (controller.hasConflict)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  title: controller.conflictSummary,
-                  area: 'Network',
-                  busy: controller.isBusy,
-                  useSystem: controller.useSystemConfiguration,
-                  useSettings: controller.applySavedConfiguration,
-                ),
-              if (controller.errorMessage case final message?)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  area: 'Network',
-                  title: message,
-                  busy: controller.isBusy,
-                  useSystem: controller.configInvalid
-                      ? controller.useSystemConfiguration
-                      : controller.reload,
-                  retryLabel: controller.configInvalid
-                      ? 'Use system configuration'
-                      : 'Retry',
-                ),
-            ],
-            if (background case final controller?) ...[
-              if (controller.hasConflict)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  title: controller.conflictSummary,
-                  area: 'Background',
-                  busy: controller.isBusy,
-                  useSystem: controller.useSystemConfiguration,
-                  useSettings: controller.applySavedConfiguration,
-                ),
-              if (controller.writeBlocked case final reason?)
-                _StatusCard(
-                  error: true,
-                  icon: Icons.lock_outline_rounded,
-                  title: 'hyprpaper configuration is read-only',
-                  message: reason,
-                  actions: [
-                    TextButton.icon(
-                      onPressed: controller.isBusy ? null : controller.reload,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              if (controller.errorMessage case final message?)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  area: 'Background',
-                  title: message,
-                  busy: controller.isBusy,
-                  useSystem: controller.retry,
-                ),
-            ],
-            if (display case final controller?) ...[
-              DisplayConfirmation(
-                key: const ValueKey('display-confirmation'),
-                controller: controller,
-                navigatorKey: navigatorKey,
-              ),
-              if (controller.hasConflict)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  title: controller.conflictSummary,
-                  area: 'Display',
-                  busy: controller.isBusy,
-                  useSystem: controller.useSystemConfiguration,
-                  useSettings: controller.applySavedConfiguration,
-                ),
-              if (controller.writeBlocked case final reason?)
-                _StatusCard(
-                  error: true,
-                  icon: Icons.lock_outline_rounded,
-                  title: 'Display configuration is read-only',
-                  message: reason,
-                  actions: [
-                    TextButton.icon(
-                      onPressed: controller.isBusy ? null : controller.reload,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              if (controller.errorMessage case final message?)
-                _ConflictWarning(
-                  navigatorKey: navigatorKey,
-                  area: 'Display',
-                  title: message,
-                  busy: controller.isBusy,
-                  useSystem: controller.retry,
-                ),
-            ],
+    if (appearance.hasConflict)
+      _ConflictWarning(
+        navigatorKey: navigatorKey,
+        area: 'Appearance',
+        title:
+            'System: ${appearance.systemMode ?? 'Unknown'}\nSaved system mode: ${appearance.savedSystemMode ?? 'Unknown'}',
+        busy: appearance.isBusy,
+        useSystem: appearance.useSystemConfiguration,
+        useSettings: appearance.applySavedConfiguration,
+      ),
+    if (dateTime case final controller?) ...[
+      if (controller.hasConflict)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          title: controller.conflictSummary,
+          area: 'Date and time',
+          busy: controller.isBusy,
+          useSystem: controller.useSystemConfiguration,
+          useSettings: controller.applySavedConfiguration,
+        ),
+      if (controller.errorMessage != null)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          area: 'Date and time',
+          title: controller.errorMessage!,
+          busy: controller.isBusy,
+          useSystem: controller.retry,
+        ),
+    ],
+    if (sound case final controller?) ...[
+      if (controller.errorMessage case final message?)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          area: 'Sound',
+          title: message,
+          busy: controller.isBusy,
+          useSystem: controller.refresh,
+        ),
+    ],
+    if (defaultApps case final controller?) ...[
+      if (controller.hasConflict)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          area: 'Default apps',
+          title: 'Open Apps > Default apps to inspect each association.',
+          busy: controller.isBusy,
+          useSystem: controller.useSystemConfiguration,
+          useSettings: controller.applySavedConfiguration,
+        ),
+      if (controller.errorMessage case final message?)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          area: 'Default apps',
+          title: message,
+          busy: controller.isBusy,
+          useSystem: controller.reload,
+        ),
+    ],
+    if (nightLight case final controller?) ...[
+      if (controller.hasConflict)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          title: controller.conflictSummary,
+          area: 'Night light',
+          busy: controller.isBusy,
+          useSystem: controller.useSystemConfiguration,
+          useSettings: controller.applySavedConfiguration,
+        ),
+      if (controller.errorMessage case final message?)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          area: 'Night light',
+          title: message,
+          busy: controller.isBusy,
+          useSystem: controller.reload,
+        ),
+    ],
+    if (network case final controller?) ...[
+      if (controller.hasConflict)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          title: controller.conflictSummary,
+          area: 'Network',
+          busy: controller.isBusy,
+          useSystem: controller.useSystemConfiguration,
+          useSettings: controller.applySavedConfiguration,
+        ),
+      if (controller.errorMessage case final message?)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          area: 'Network',
+          title: message,
+          busy: controller.isBusy,
+          useSystem: controller.configInvalid
+              ? controller.useSystemConfiguration
+              : controller.reload,
+          retryLabel: controller.configInvalid
+              ? 'Use system configuration'
+              : 'Retry',
+        ),
+    ],
+    if (background case final controller?) ...[
+      if (controller.hasConflict)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          title: controller.conflictSummary,
+          area: 'Background',
+          busy: controller.isBusy,
+          useSystem: controller.useSystemConfiguration,
+          useSettings: controller.applySavedConfiguration,
+        ),
+      if (controller.writeBlocked case final reason?)
+        _StatusCard(
+          error: true,
+          icon: Icons.lock_outline_rounded,
+          title: 'hyprpaper configuration is read-only',
+          message: reason,
+          actions: [
+            TextButton.icon(
+              onPressed: controller.isBusy ? null : controller.reload,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+            ),
           ],
         ),
+      if (controller.errorMessage case final message?)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          area: 'Background',
+          title: message,
+          busy: controller.isBusy,
+          useSystem: controller.retry,
+        ),
+    ],
+    if (display case final controller?) ...[
+      if (controller.hasConflict)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          title: controller.conflictSummary,
+          area: 'Display',
+          busy: controller.isBusy,
+          useSystem: controller.useSystemConfiguration,
+          useSettings: controller.applySavedConfiguration,
+        ),
+      if (controller.writeBlocked case final reason?)
+        _StatusCard(
+          error: true,
+          icon: Icons.lock_outline_rounded,
+          title: 'Display configuration is read-only',
+          message: reason,
+          actions: [
+            TextButton.icon(
+              onPressed: controller.isBusy ? null : controller.reload,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      if (controller.errorMessage case final message?)
+        _ConflictWarning(
+          navigatorKey: navigatorKey,
+          area: 'Display',
+          title: message,
+          busy: controller.isBusy,
+          useSystem: controller.retry,
+        ),
+    ],
+  ];
+
+  void _review(BuildContext context) => showDialog<void>(
+    context: navigatorKey?.currentState?.overlay?.context ?? context,
+    builder: (context) => AlertDialog(
+      title: const Text('Settings notices'),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: ListenableBuilder(
+            listenable: _changes,
+            builder: (context, _) {
+              final notices = _notices;
+              return notices.isEmpty
+                  ? const Text('No settings need attention.')
+                  : Column(mainAxisSize: .min, children: notices);
+            },
+          ),
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
     ),
   );
-}
 
-class HostnameStatus extends StatelessWidget {
-  const HostnameStatus({
-    super.key,
-    required this.controller,
-    this.navigatorKey,
-  });
-  final HostnameController controller;
-  final GlobalKey<NavigatorState>? navigatorKey;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: .min,
-          children: [
-            if (controller.hasConflict)
-              _ConflictWarning(
-                navigatorKey: navigatorKey,
-                title:
-                    'System: ${controller.staticHostname}\nSettings: ${controller.savedHostname}',
-                area: 'Device name',
-                busy: controller.isBusy,
-                useSystem: controller.useSystemConfiguration,
-                useSettings: controller.applySavedConfiguration,
+    listenable: _changes,
+    builder: (context, _) {
+      final count = _notices.length;
+      return Column(
+        mainAxisSize: .min,
+        children: [
+          if (display case final controller?)
+            DisplayConfirmation(
+              key: const ValueKey('display-confirmation'),
+              controller: controller,
+              navigatorKey: navigatorKey,
+            ),
+          if (dateTime case final controller?
+              when controller.restartSuggested && !controller.restartDeferred)
+            _RestartNotice(controller, navigatorKey),
+          if (count > 0)
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: () => _review(context),
+                icon: const Icon(Icons.warning_amber_rounded),
+                label: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    count == 1 ? 'Review notice' : 'Review $count notices',
+                  ),
+                ),
               ),
-            if (controller.errorMessage case final message?)
-              _ConflictWarning(
-                navigatorKey: navigatorKey,
-                area: 'Device name',
-                title: message,
-                busy: controller.isBusy,
-                useSystem: controller.retry,
-              ),
-          ],
-        ),
-      ),
-    ),
+            ),
+        ],
+      );
+    },
   );
 }
 

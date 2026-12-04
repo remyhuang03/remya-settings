@@ -11,7 +11,12 @@ There is no local catalog snapshot or configuration writer. Navigation loads
 cached for the session. Changed signals invalidate opened pages. `reload()` calls
 Core Reload before refreshing them. Opening a system preference page calls its
 supported Manage feature(s) once per page per session; a failed attempt remains
-retryable. Search uses Core Search and exposes both system and app results.
+retryable. Search keeps Core's result order and shows the category and matched setting.
+Ctrl+K, Ctrl+F or Ctrl+E focuses search and selects its text. Use Up and Down
+to choose a result and Enter to open its system or application page. For
+catalog-rendered settings, opening a matched control reveals its section,
+scrolls the row into view and focuses its first available control. Escape
+dismisses search. Alt+Left returns to the preceding location.
 Failed reads retain the previous valid page or preference values.
 
 Camera frames alone stay in process. `camera_preview` depends on Core's camera
@@ -63,3 +68,26 @@ crop rectangle, with 1–8× zoom; scrolling up zooms in. The package's native a
 is still bundled and its Kiwi/Loki notices are retained, but crop geometry does
 not depend on loading that library. Core owns image decoding, validation and
 saved output; see the [avatar API](../../remya-core/docs/public-api.md#account-information-and-remya-avatar).
+
+## Category navigation
+
+At narrow content widths, categories with four or more pages use a single
+keyboard-accessible page selector. Smaller groups keep their page buttons.
+Ctrl+Page Down and Ctrl+Page Up cycle through the current category. The Back
+button and Alt+Left return to the previous location.
+
+| Category | Main interaction |
+| --- | --- |
+| Network & internet | Start with live connectivity, then select an adapter, saved connection or VPN. |
+| Bluetooth & devices | Select the device or input surface before editing its controls. |
+| Sound | Set everyday volume and defaults on Output & input, route applications in Volume mixer, and change profiles or ports on Devices. |
+| Appearance | Preview a visual change on its page. Theme backup exports and restores shared Remya theme choices. |
+| System | Work with display arrangements and storage visually. Workspace and environment editors expose exact values. |
+| Power & battery | Change sleep or saver thresholds, then consult measured battery and screen history. |
+| Apps and Remya apps | Search installed packages for details. Open each Remya application's own registered preferences. |
+| AI | Choose a provider or endpoint before editing its settings. |
+| System updates | Inspect packages and progress in place. Scheduling has its own active-hours controls. |
+| Accounts | Change the local profile picture or configure the single-application kiosk session. |
+| Privacy & security | Select a security key for passkeys or review which folders LocalSearch indexes. |
+| Time & language | Search time zones and layouts by name. Input method tools open the installed configurator. |
+| Accessibility | Preview text scaling, set magnification or open Orca preferences in Vision. Keyboard behavior accepts exact repeat values. |
