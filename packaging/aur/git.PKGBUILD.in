@@ -15,7 +15,7 @@ makedepends=(
 provides=('remya-settings')
 conflicts=('remya-settings' 'remya-settings-bin')
 options+=('!lto')
-source=("git+${url}.git" "git+https://github.com/remyhuang03/remya-core.git#tag=v${_core_ver}")
+source=("git+${url}.git" "git+https://github.com/remya-apps/remya-core.git#tag=v${_core_ver}")
 sha256sums=('SKIP' 'SKIP')
 _srcdir="remya-settings"
 
